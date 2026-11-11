@@ -1,0 +1,154 @@
+import { useId, useState, type FormEvent } from 'react'
+import { MWST_SAETZE, parseEuro, type MwstSatz } from './domain/geld.ts'
+import type { Buchung, Richtung } from './domain/kassenbuch.ts'
+import { heuteIso, verschiebeTag } from './datum.ts'
+
+export type Entwurf = Pick<Buchung, 'datum' | 'beschreibung' | 'kategorie' | 'mwst' | 'richtung' | 'betrag'>
+
+interface Props {
+  bearbeitet: Buchung | null
+  naechsteNr: number
+  kategorien: string[]
+  /** Gibt eine Fehlermeldung zurück, wenn nicht gespeichert werden konnte. */
+  onSpeichern: (entwurf: Entwurf) => string | null
+  onLoeschen: (buchung: Buchung) => string | null
+  onAbbrechen: () => void
+}
+
+const TASTEN = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫']
+const istTouch = () => window.matchMedia('(pointer: coarse)').matches
+
+function tippe(betrag: string, taste: string) {
+  if (taste === '⌫') return betrag.slice(0, -1)
+  if (taste === ',') return betrag.includes(',') ? betrag : `${betrag || '0'},`
+  if (/,\d\d$/.test(betrag)) return betrag
+  if (betrag === '0') return taste
+  return betrag.length >= 9 ? betrag : betrag + taste
+}
+
+export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLoeschen, onAbbrechen }: Props) {
+  const id = useId()
+  const [richtung, setRichtung] = useState<Richtung>(bearbeitet?.richtung ?? 'ausgang')
+  const [betrag, setBetrag] = useState(bearbeitet ? (bearbeitet.betrag / 100).toFixed(2).replace('.', ',') : '')
+  const [beschreibung, setBeschreibung] = useState(bearbeitet?.beschreibung ?? '')
+  const [kategorie, setKategorie] = useState(bearbeitet?.kategorie ?? '')
+  const [datum, setDatum] = useState(bearbeitet?.datum ?? heuteIso())
+  const [mwst, setMwst] = useState<MwstSatz>(bearbeitet?.mwst ?? 19)
+  const [fehler, setFehler] = useState<string | null>(null)
+  const [touch] = useState(istTouch)
+
+  const heute = heuteIso()
+  const gestern = verschiebeTag(heute, -1)
+  const schnellKategorien = kategorien.slice(0, 6)
+  const artName = richtung === 'ausgang' ? 'Ausgabe' : 'Einnahme'
+
+  function absenden(e: FormEvent) {
+    e.preventDefault()
+    const cent = parseEuro(betrag)
+    if (cent === null || cent === 0) return setFehler('Betrag fehlt. Tippe ein, wie viel Geld bewegt wurde, z. B. 12,50.')
+    if (!beschreibung.trim()) return setFehler('Beschreibung fehlt. Wofür war das Geld?')
+    const meldung = onSpeichern({ datum, beschreibung: beschreibung.trim(), kategorie: kategorie.trim(), mwst, richtung, betrag: cent })
+    setFehler(meldung)
+    if (!meldung && !bearbeitet) {
+      setBetrag('')
+      setBeschreibung('')
+    }
+  }
+
+  return (
+    <form className="erfassen" onSubmit={absenden} aria-labelledby={`${id}-titel`}>
+      <header className="erfassen__kopf">
+        <h2 id={`${id}-titel`}>{bearbeitet ? `Buchung ${bearbeitet.nr} ändern` : 'Neue Buchung'}</h2>
+        <span className="erfassen__nr">Nr. {bearbeitet?.nr ?? naechsteNr}</span>
+      </header>
+
+      <div className="umschalter umschalter--art" role="radiogroup" aria-label="Art">
+        {(['ausgang', 'eingang'] as const).map((r) => (
+          <label key={r} className={richtung === r ? 'ist-aktiv' : ''} data-art={r}>
+            <input type="radio" name={`${id}-art`} checked={richtung === r} onChange={() => setRichtung(r)} />
+            {r === 'ausgang' ? 'Ausgabe' : 'Einnahme'}
+          </label>
+        ))}
+      </div>
+
+      <label className="betrag" data-art={richtung}>
+        <span className="sr-only">Betrag in Euro</span>
+        <input
+          value={betrag}
+          onChange={(e) => setBetrag(e.target.value)}
+          inputMode={touch ? 'none' : 'decimal'}
+          placeholder="0,00"
+          autoComplete="off"
+          name="betrag"
+        />
+        <span className="betrag__euro" aria-hidden="true">€</span>
+      </label>
+
+      {touch && (
+        <div className="tastatur" aria-label="Ziffernblock">
+          {TASTEN.map((t) => (
+            <button key={t} type="button" onClick={() => setBetrag((b) => tippe(b, t))} aria-label={t === '⌫' ? 'Letzte Ziffer löschen' : t}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <label className="feld">
+        <span>Wofür?</span>
+        <input value={beschreibung} onChange={(e) => setBeschreibung(e.target.value)} placeholder="z. B. Wochenmarkt" autoComplete="off" />
+      </label>
+
+      <fieldset className="feld">
+        <legend>Kategorie</legend>
+        <div className="chips">
+          {schnellKategorien.map((k) => (
+            <button key={k} type="button" className={`chip${k === kategorie ? ' ist-aktiv' : ''}`} aria-pressed={k === kategorie} onClick={() => setKategorie(k === kategorie ? '' : k)}>
+              {k}
+            </button>
+          ))}
+        </div>
+        <input value={kategorie} onChange={(e) => setKategorie(e.target.value)} placeholder="Andere Kategorie" list={`${id}-kat`} autoComplete="off" aria-label="Kategorie" />
+        <datalist id={`${id}-kat`}>
+          {kategorien.map((k) => <option key={k} value={k} />)}
+        </datalist>
+      </fieldset>
+
+      <div className="erfassen__zeile">
+        <fieldset className="feld">
+          <legend>Datum</legend>
+          <div className="chips">
+            <button type="button" className={`chip${datum === heute ? ' ist-aktiv' : ''}`} aria-pressed={datum === heute} onClick={() => setDatum(heute)}>Heute</button>
+            <button type="button" className={`chip${datum === gestern ? ' ist-aktiv' : ''}`} aria-pressed={datum === gestern} onClick={() => setDatum(gestern)}>Gestern</button>
+            <input type="date" className={`chip chip--datum${datum !== heute && datum !== gestern ? ' ist-aktiv' : ''}`} value={datum} onChange={(e) => e.target.value && setDatum(e.target.value)} aria-label="Anderes Datum" />
+          </div>
+        </fieldset>
+        <fieldset className="feld">
+          <legend>MwSt</legend>
+          <div className="umschalter" role="radiogroup" aria-label="MwSt-Satz">
+            {MWST_SAETZE.map((s) => (
+              <label key={s} className={mwst === s ? 'ist-aktiv' : ''}>
+                <input type="radio" name={`${id}-mwst`} checked={mwst === s} onChange={() => setMwst(s)} />
+                {s} %
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+
+      {fehler && <p className="erfassen__fehler" role="alert">{fehler}</p>}
+
+      <div className="erfassen__knoepfe">
+        <button type="submit" className="knopf knopf--haupt">{bearbeitet ? 'Änderung speichern' : `${artName} eintragen`}</button>
+        {bearbeitet ? (
+          <>
+            <button type="button" className="knopf" onClick={onAbbrechen}>Abbrechen</button>
+            <button type="button" className="knopf knopf--loeschen" onClick={() => setFehler(onLoeschen(bearbeitet))}>Löschen</button>
+          </>
+        ) : (
+          <button type="button" className="knopf erfassen__schliessen" onClick={onAbbrechen}>Schließen</button>
+        )}
+      </div>
+    </form>
+  )
+}
