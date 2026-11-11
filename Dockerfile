@@ -6,7 +6,8 @@
 FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS oberflaeche
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+# Ohne Installationsskripte: Der SQLite-Treiber wird hier nicht gebraucht (nur in der Laufzeit-Stufe)
+RUN npm ci --ignore-scripts
 COPY . .
 RUN npx vite build
 
