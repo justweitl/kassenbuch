@@ -832,7 +832,7 @@ a.knopf { display: inline-flex; align-items: center; text-decoration: none; colo
   border-radius: var(--radius-klein);
 }
 .position.ist-fehlerhaft { border-color: var(--rot); }
-.position__nr { grid-area: nr; align-self: center; font-weight: 700; color: var(--leise); }
+.position__nr { grid-area: nr; align-self: start; padding-top: 2.1rem; font-weight: 700; color: var(--leise); }
 .position__bez { grid-area: bez; }
 .position__menge { grid-area: menge; }
 .position__einheit { grid-area: einheit; }
@@ -988,3 +988,9 @@ label.knopf { display: inline-flex; align-items: center; }
 @media print {
   .bereiche { display: none; }
 }
+
+.umschalter--klein label { min-height: 2.25rem; padding: 0 0.85rem; font-size: 0.85rem; white-space: nowrap; }
+.position__gegenpreis { min-height: 1.1rem; font-size: 0.75rem; color: var(--leise); text-align: right; }
+.position { align-items: start; }
+.position__summe { padding-top: 1.9rem; }
+.position__weg { align-self: end; }

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { api, ApiFehler, type Empfaenger, type Kassenbuch, type Rechnung, type Vorlage } from '../api.ts'
 import { formatiereEuro, MWST_SAETZE } from '../domain/geld.ts'
-import { berechneRechnung, formatiereMenge, type Position } from '../domain/rechnung.ts'
-import { datumDe, euroEingabe, mengeEingabe, parseEuroMitVorzeichen, parseMenge } from './eingabe.ts'
+import { berechneRechnung, formatiereMenge, preisUmrechnen, type Position, type PreisBasis } from '../domain/rechnung.ts'
+import { datumDe, eingabeUmrechnen, euroEingabe, gegenpreis, mengeEingabe, parseEuroMitVorzeichen, parseMenge } from './eingabe.ts'
 
 interface PositionEntwurf {
   schluessel: number
@@ -12,6 +12,8 @@ interface PositionEntwurf {
   einheit: string
   preis: string
   mwst: number
+  /** Ursprüngliche Eingabe vor dem Umschalten der Preisbasis, damit Hin- und Zurückschalten nichts verändert */
+  merker?: { basis: PreisBasis; preis: string; umgerechnet: string }
 }
 
 let zaehler = 0
@@ -42,6 +44,7 @@ function Entwurf({ rechnung, onGeaendert, onGeloescht }: Props) {
     empfOrt: rechnung.empfOrt, empfLand: rechnung.empfLand, empfEmail: rechnung.empfEmail, empfUstId: rechnung.empfUstId,
     datum: rechnung.datum, leistung: rechnung.leistung, faelligAm: rechnung.faelligAm, betreff: rechnung.betreff,
     einleitung: rechnung.einleitung, schlusstext: rechnung.schlusstext, kleinunternehmer: rechnung.kleinunternehmer,
+    preisBasis: rechnung.preisBasis,
   })
   const [positionen, setPositionen] = useState<PositionEntwurf[]>(() => (rechnung.positionen.length ? rechnung.positionen.map(alsEntwurf) : [leerePosition()]))
   const [vorlagen, setVorlagen] = useState<Vorlage[]>([])
@@ -68,9 +71,21 @@ function Entwurf({ rechnung, onGeaendert, onGeloescht }: Props) {
   function vorlageEinfuegen(id: string) {
     const v = vorlagen.find((x) => String(x.id) === id)
     if (!v) return
-    const neu: PositionEntwurf = { schluessel: ++zaehler, bezeichnung: v.bezeichnung, beschreibung: v.beschreibung, menge: '1', einheit: v.einheit, preis: euroEingabe(v.einzelpreis), mwst: v.mwstSatz }
+    const preis = preisUmrechnen(v.einzelpreis, v.mwstSatz, v.preisBasis, kopf.preisBasis)
+    const neu: PositionEntwurf = { schluessel: ++zaehler, bezeichnung: v.bezeichnung, beschreibung: v.beschreibung, menge: '1', einheit: v.einheit, preis: euroEingabe(preis), mwst: v.mwstSatz }
     // Eine leere Startzeile wird ersetzt statt stehen zu bleiben
     setPositionen((ps) => [...ps.filter((p) => p.bezeichnung || p.preis), neu])
+  }
+
+  /** Zwischen Netto- und Bruttopreisen umschalten; vorhandene Preise werden umgerechnet */
+  function basisWechseln(nach: PreisBasis) {
+    if (nach === kopf.preisBasis) return
+    setPositionen((ps) => ps.map((p) => {
+      if (p.merker && p.merker.basis === nach && p.merker.umgerechnet === p.preis) return { ...p, preis: p.merker.preis, merker: undefined }
+      const umgerechnet = eingabeUmrechnen(p.preis, kopf.kleinunternehmer ? 0 : p.mwst, kopf.preisBasis, nach)
+      return { ...p, preis: umgerechnet, merker: { basis: kopf.preisBasis, preis: p.preis, umgerechnet } }
+    }))
+    setKopf((k) => ({ ...k, preisBasis: nach }))
   }
 
   /** Positionen umwandeln; null, wenn eine Eingabe ungültig ist */
@@ -80,7 +95,7 @@ function Entwurf({ rechnung, onGeaendert, onGeloescht }: Props) {
     if (menge === null || preis === null) return null
     return { bezeichnung: p.bezeichnung.trim(), beschreibung: p.beschreibung.trim(), menge, einheit: p.einheit.trim(), einzelpreis: preis, mwst: p.mwst }
   }), [positionen])
-  const summen = berechneRechnung(umgewandelt.filter((p): p is Position => p !== null), kopf.kleinunternehmer)
+  const summen = berechneRechnung(umgewandelt.filter((p): p is Position => p !== null), kopf.kleinunternehmer, kopf.preisBasis)
 
   async function speichern(): Promise<Rechnung | null> {
     const ungueltig = umgewandelt.findIndex((p) => p === null)
@@ -177,6 +192,16 @@ function Entwurf({ rechnung, onGeaendert, onGeloescht }: Props) {
         <section className="karte">
           <div className="karte__kopfzeile">
             <h2 className="karte__titel">Positionen</h2>
+            {!kopf.kleinunternehmer && (
+              <div className="umschalter umschalter--klein" role="radiogroup" aria-label="Preise eingeben als">
+                {(['netto', 'brutto'] as const).map((b) => (
+                  <label key={b} className={kopf.preisBasis === b ? 'ist-aktiv' : ''}>
+                    <input type="radio" name="preisbasis" checked={kopf.preisBasis === b} onChange={() => basisWechseln(b)} />
+                    {b === 'netto' ? 'Preise netto' : 'Preise brutto'}
+                  </label>
+                ))}
+              </div>
+            )}
             {vorlagen.length > 0 && (
               <label className="feld feld--inline">
                 <span className="sr-only">Vorlage einfügen</span>
@@ -197,7 +222,11 @@ function Entwurf({ rechnung, onGeaendert, onGeloescht }: Props) {
                   <label className="feld position__bez"><span>Bezeichnung</span><input value={p.bezeichnung} onChange={(e) => aendere(p.schluessel, { bezeichnung: e.target.value })} /></label>
                   <label className="feld position__menge"><span>Menge</span><input value={p.menge} onChange={(e) => aendere(p.schluessel, { menge: e.target.value })} inputMode="decimal" /></label>
                   <label className="feld position__einheit"><span>Einheit</span><input value={p.einheit} onChange={(e) => aendere(p.schluessel, { einheit: e.target.value })} /></label>
-                  <label className="feld position__preis"><span>Einzelpreis netto €</span><input value={p.preis} onChange={(e) => aendere(p.schluessel, { preis: e.target.value })} inputMode="decimal" placeholder="0,00" /></label>
+                  <label className="feld position__preis">
+                    <span>{kopf.kleinunternehmer ? 'Einzelpreis €' : `Einzelpreis ${kopf.preisBasis} €`}</span>
+                    <input value={p.preis} onChange={(e) => aendere(p.schluessel, { preis: e.target.value })} inputMode="decimal" placeholder="0,00" />
+                    {!kopf.kleinunternehmer && <small className="position__gegenpreis">{gegenpreis(p.preis, p.mwst, kopf.preisBasis)}</small>}
+                  </label>
                   {!kopf.kleinunternehmer && (
                     <label className="feld position__mwst">
                       <span>USt.</span>
@@ -232,7 +261,7 @@ function Entwurf({ rechnung, onGeaendert, onGeloescht }: Props) {
             {!kopf.kleinunternehmer && (
               <>
                 <div><dt>Summe netto</dt><dd>{formatiereEuro(summen.netto)}</dd></div>
-                {summen.jeSatz.map((s) => <div key={s.satz}><dt>{s.satz} % USt.</dt><dd>{formatiereEuro(s.steuer)}</dd></div>)}
+                {summen.jeSatz.map((s) => <div key={s.satz}><dt>{kopf.preisBasis === 'brutto' ? `enthaltene ${s.satz} % USt.` : `${s.satz} % USt.`}</dt><dd>{formatiereEuro(s.steuer)}</dd></div>)}
               </>
             )}
             <div className="summen__gesamt"><dt>Rechnungsbetrag</dt><dd>{formatiereEuro(summen.brutto)}</dd></div>
@@ -257,7 +286,8 @@ function Gestellt({ rechnung, buecher, onGeaendert, onNeu }: Props) {
   const [kassenbuchId, setKassenbuchId] = useState<number | null>(buecher[0]?.id ?? null)
   const [fehler, setFehler] = useState<string | null>(null)
   const [laeuft, setLaeuft] = useState(false)
-  const summen = berechneRechnung(rechnung.positionen, rechnung.kleinunternehmer)
+  const summen = berechneRechnung(rechnung.positionen, rechnung.kleinunternehmer, rechnung.preisBasis)
+  const alsBrutto = rechnung.preisBasis === 'brutto' && !rechnung.kleinunternehmer
   const istStorno = rechnung.typ === 'storno'
   const kasse = buecher.find((b) => b.id === rechnung.kassenbuchId)
 
@@ -320,7 +350,7 @@ function Gestellt({ rechnung, buecher, onGeaendert, onNeu }: Props) {
         <section className="karte">
           <h2 className="karte__titel">Positionen</h2>
           <table className="tabelle-einfach">
-            <thead><tr><th>Pos.</th><th>Bezeichnung</th><th className="r">Menge</th><th className="r">Einzelpreis</th>{!rechnung.kleinunternehmer && <th className="r">USt.</th>}<th className="r">Gesamt</th></tr></thead>
+            <thead><tr><th>Pos.</th><th>Bezeichnung</th><th className="r">Menge</th><th className="r">{alsBrutto ? 'Einzelpreis brutto' : 'Einzelpreis'}</th>{!rechnung.kleinunternehmer && <th className="r">USt.</th>}<th className="r">{alsBrutto ? 'Gesamt brutto' : 'Gesamt'}</th></tr></thead>
             <tbody>
               {rechnung.positionen.map((p, i) => (
                 <tr key={i}>
@@ -343,7 +373,7 @@ function Gestellt({ rechnung, buecher, onGeaendert, onNeu }: Props) {
             {!rechnung.kleinunternehmer && (
               <>
                 <div><dt>Summe netto</dt><dd>{formatiereEuro(summen.netto)}</dd></div>
-                {summen.jeSatz.map((s) => <div key={s.satz}><dt>{s.satz} % USt.</dt><dd>{formatiereEuro(s.steuer)}</dd></div>)}
+                {summen.jeSatz.map((s) => <div key={s.satz}><dt>{alsBrutto ? `enthaltene ${s.satz} % USt.` : `${s.satz} % USt.`}</dt><dd>{formatiereEuro(s.steuer)}</dd></div>)}
               </>
             )}
             <div className="summen__gesamt"><dt>{istStorno ? 'Gutschrift' : 'Rechnungsbetrag'}</dt><dd>{formatiereEuro(summen.brutto)}</dd></div>

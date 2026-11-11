@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import PDFDocument from 'pdfkit'
-import { berechneRechnung, formatiereMenge, positionsNetto, type Position } from '../src/domain/rechnung.ts'
+import { berechneRechnung, formatiereMenge, positionsNetto, type Position, type PreisBasis } from '../src/domain/rechnung.ts'
 
 /** Absenderdaten, wie sie auf der Rechnung stehen (Abbild des Rechnungsprofils) */
 export interface Absender {
@@ -42,6 +42,7 @@ export interface RechnungsDaten {
   schlusstext: string
   positionen: Position[]
   kleinunternehmer: boolean
+  preisBasis: PreisBasis
 }
 
 const require = createRequire(import.meta.url)
@@ -71,7 +72,8 @@ export function erzeugeRechnungsPdf(
   optionen: { entwurf: boolean },
 ): Promise<Buffer> {
   const akzent = sichereFarbe(absender.akzentfarbe)
-  const summen = berechneRechnung(r.positionen, r.kleinunternehmer)
+  const summen = berechneRechnung(r.positionen, r.kleinunternehmer, r.preisBasis)
+  const brutto = r.preisBasis === 'brutto' && !r.kleinunternehmer
   const doc = new PDFDocument({
     size: 'A4',
     margins: { top: mm(20), bottom: mm(34), left: RAND_L, right: RAND_R },
@@ -140,7 +142,7 @@ export function erzeugeRechnungsPdf(
   const ohneSteuer = r.kleinunternehmer
   const spalten = ohneSteuer
     ? [{ t: 'Pos.', b: 12, a: 'left' }, { t: 'Bezeichnung', b: 0, a: 'left' }, { t: 'Menge', b: 28, a: 'right' }, { t: 'Einzelpreis', b: 26, a: 'right' }, { t: 'Gesamt', b: 26, a: 'right' }]
-    : [{ t: 'Pos.', b: 12, a: 'left' }, { t: 'Bezeichnung', b: 0, a: 'left' }, { t: 'Menge', b: 26, a: 'right' }, { t: 'Einzelpreis', b: 24, a: 'right' }, { t: 'USt.', b: 13, a: 'right' }, { t: 'Gesamt', b: 24, a: 'right' }]
+    : [{ t: 'Pos.', b: 12, a: 'left' }, { t: 'Bezeichnung', b: 0, a: 'left' }, { t: 'Menge', b: 24, a: 'right' }, { t: brutto ? 'Einzelpreis brutto' : 'Einzelpreis', b: 28, a: 'right' }, { t: 'USt.', b: 12, a: 'right' }, { t: brutto ? 'Gesamt brutto' : 'Gesamt', b: 25, a: 'right' }]
   const fest = spalten.reduce((s, sp) => s + sp.b, 0)
   const breiten = spalten.map((sp) => (sp.b ? mm(sp.b) : INHALT_B - mm(fest)))
   const xs = breiten.map((_, i) => RAND_L + breiten.slice(0, i).reduce((s, b) => s + b, 0))
@@ -189,10 +191,15 @@ export function erzeugeRechnungsPdf(
   // --- Summen ----------------------------------------------------------------
   const summenZeilen: [string, string, boolean][] = ohneSteuer
     ? []
-    : [
-        ['Summe netto', euro(summen.netto), false],
-        ...summen.jeSatz.map((s): [string, string, boolean] => [`zzgl. ${s.satz} % USt. auf ${euro(s.netto)}`, euro(s.steuer), false]),
-      ]
+    : brutto
+      ? [
+          ['Summe netto', euro(summen.netto), false],
+          ...summen.jeSatz.map((s): [string, string, boolean] => [`enthaltene ${s.satz} % USt. auf ${euro(s.netto)}`, euro(s.steuer), false]),
+        ]
+      : [
+          ['Summe netto', euro(summen.netto), false],
+          ...summen.jeSatz.map((s): [string, string, boolean] => [`zzgl. ${s.satz} % USt. auf ${euro(s.netto)}`, euro(s.steuer), false]),
+        ]
   neueSeiteWennNoetig(mm(8) * (summenZeilen.length + 2), false)
   y += mm(1)
   const summenX = RAND_L + INHALT_B - mm(95)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { berechneRechnung, formatiereMenge, formatiereNummer, type Position } from './rechnung.ts'
+import { berechneRechnung, bruttoAusNetto, formatiereMenge, formatiereNummer, nettoAusBrutto, preisUmrechnen, type Position } from './rechnung.ts'
 
 const p = (menge: number, einzelpreis: number, mwst: number): Position => ({ bezeichnung: 'x', beschreibung: '', menge, einheit: 'Stk', einzelpreis, mwst })
 
@@ -30,4 +30,42 @@ it('formatiert Rechnungsnummern und Mengen', () => {
   expect(formatiereNummer('{JJJJ}{MM}/{NR}', 123, '2026-03-01')).toBe('202603/0123')
   expect(formatiereMenge(1.5)).toBe('1,5')
   expect(formatiereMenge(2)).toBe('2')
+})
+
+describe('Brutto- und Nettopreise', () => {
+  it('rechnet Brutto in Netto zurück, so dass Brutto exakt wieder herauskommt', () => {
+    expect(nettoAusBrutto(11900, 19)).toBe(10000)
+    expect(nettoAusBrutto(1000, 19)).toBe(840)
+    expect(nettoAusBrutto(4269, 7)).toBe(3990)
+    expect(nettoAusBrutto(5000, 0)).toBe(5000)
+    expect(nettoAusBrutto(-1190, 19)).toBe(-1000)
+    for (let b = 1; b < 20000; b += 13) {
+      for (const s of [7, 19]) {
+        const n = nettoAusBrutto(b, s)
+        expect(Math.abs(bruttoAusNetto(n, s) - b)).toBeLessThanOrEqual(1)
+      }
+    }
+  })
+
+  it('rechnet Netto in Brutto', () => {
+    expect(bruttoAusNetto(24900, 19)).toBe(29631)
+    expect(bruttoAusNetto(3990, 7)).toBe(4269)
+  })
+})
+
+describe('Rechnungen mit Bruttopreisen', () => {
+  it('ergibt genau die Summe der Bruttopreise und rechnet die Steuer heraus', () => {
+    const r = berechneRechnung([p(1, 1500, 19), p(1, 11900, 7)], false, 'brutto')
+    expect(r.brutto).toBe(13400)
+    expect(r.jeSatz).toEqual([
+      { satz: 19, netto: 1261, steuer: 239 },
+      { satz: 7, netto: 11121, steuer: 779 },
+    ])
+  })
+
+  it('rechnet Preise beim Umschalten um', () => {
+    expect(preisUmrechnen(10000, 19, 'netto', 'brutto')).toBe(11900)
+    expect(preisUmrechnen(11900, 19, 'brutto', 'netto')).toBe(10000)
+    expect(preisUmrechnen(500, 7, 'netto', 'netto')).toBe(500)
+  })
 })

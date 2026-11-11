@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { MWST_SAETZE } from '../../src/domain/geld.ts'
-import { berechneRechnung, formatiereNummer, type Position } from '../../src/domain/rechnung.ts'
+import { berechneRechnung, formatiereNummer, type Position, type PreisBasis } from '../../src/domain/rechnung.ts'
 import { fehler, leseJson, type AppUmgebung } from '../app.ts'
 import type { Db } from '../db/index.ts'
 import { rechnungen, rechnungsprofile, vorlagen } from '../db/schema.ts'
@@ -38,6 +38,7 @@ const profilSchema = z.object({
   steuernummer: text(40), ustId: text(20),
   bank: text(100), iban: text(42), bic: text(11),
   kleinunternehmer: z.boolean(),
+  preisBasis: z.enum(['netto', 'brutto']),
   zahlungszielTage: z.number().int().min(0).max(365),
   nummernFormat: text(40).refine((f) => f.includes('{NR}'), 'Das Nummernformat muss {NR} enthalten.'),
   naechsteNummer: z.number().int().min(1).max(99_999_999),
@@ -50,6 +51,7 @@ const vorlageSchema = z.object({
   beschreibung: text(1000).default(''),
   einheit: text(20).default('Stk.'),
   einzelpreis: z.number().int('Preis in ganzen Cent angeben.').min(0).max(1_000_000_000),
+  preisBasis: z.enum(['netto', 'brutto']).default('netto'),
   mwstSatz: mwstSatz.default(19),
 })
 
@@ -63,6 +65,7 @@ const rechnungSchema = z.object({
   einleitung: text(2000), schlusstext: text(2000),
   positionen: z.array(positionSchema).max(200),
   kleinunternehmer: z.boolean(),
+  preisBasis: z.enum(['netto', 'brutto']),
 }).partial()
 
 const json = (w: unknown) => JSON.stringify(w)
@@ -101,8 +104,8 @@ function ladeRechnung(db: Db | Tx, benutzerId: number, id: string): RechnungZeil
 }
 
 /** Summen aus den Positionen neu berechnen */
-function summenFuer(positionen: Position[], kleinunternehmer: boolean) {
-  const s = berechneRechnung(positionen, kleinunternehmer)
+function summenFuer(positionen: Position[], kleinunternehmer: boolean, basis: PreisBasis) {
+  const s = berechneRechnung(positionen, kleinunternehmer, basis)
   return { summeNetto: s.netto, summeSteuer: s.steuer, summeBrutto: s.brutto }
 }
 
@@ -240,6 +243,7 @@ export function rechnungsRouten() {
     const datum = daten.datum ?? heuteIso()
     const kleinunternehmer = daten.kleinunternehmer ?? profil.kleinunternehmer
     const positionen = daten.positionen ?? []
+    const preisBasis = daten.preisBasis ?? profil.preisBasis
     const neu = c.var.db.insert(rechnungen).values({
       einleitung: profil.einleitung,
       schlusstext: profil.schlusstext,
@@ -248,8 +252,9 @@ export function rechnungsRouten() {
       datum,
       faelligAm: daten.faelligAm ?? plusTage(datum, profil.zahlungszielTage),
       kleinunternehmer,
+      preisBasis,
       positionen: json(positionen),
-      ...summenFuer(positionen, kleinunternehmer),
+      ...summenFuer(positionen, kleinunternehmer, preisBasis),
     }).returning().get()
     return c.json(alsRechnung(neu), 201)
   })
@@ -263,10 +268,11 @@ export function rechnungsRouten() {
     if (alt.status !== 'entwurf') fehler(409, 'Gestellte Rechnungen können nicht mehr geändert werden. Korrektur per Storno.')
     const positionen = daten.positionen ?? (JSON.parse(alt.positionen) as Position[])
     const kleinunternehmer = daten.kleinunternehmer ?? alt.kleinunternehmer
+    const preisBasis = daten.preisBasis ?? alt.preisBasis
     const neu = db.update(rechnungen).set({
       ...daten,
       positionen: json(positionen),
-      ...summenFuer(positionen, kleinunternehmer),
+      ...summenFuer(positionen, kleinunternehmer, preisBasis),
       geaendertAm: new Date().toISOString(),
     }).where(eq(rechnungen.id, alt.id)).returning().get()
     return c.json(alsRechnung(neu))
@@ -317,7 +323,7 @@ export function rechnungsRouten() {
       if (daten.zahlungsart === 'bar') {
         if (!daten.kassenbuchId) fehler(400, 'Bitte ein Kassenbuch für die Barzahlung wählen.')
         const buch = ladeBuch(tx, benutzer.id, String(daten.kassenbuchId))
-        const summen = berechneRechnung(JSON.parse(rech.positionen), rech.kleinunternehmer)
+        const summen = berechneRechnung(JSON.parse(rech.positionen), rech.kleinunternehmer, rech.preisBasis)
         const text = `${rech.typ === 'storno' ? 'Stornorechnung' : 'Rechnung'} ${rech.nummer}: ${rech.empfName}`.slice(0, 300)
         const posten = summen.jeSatz
           .map((s) => ({ satz: s.satz, brutto: s.netto + s.steuer }))
@@ -366,7 +372,8 @@ export function rechnungsRouten() {
       schlusstext: '',
       positionen: json(positionen),
       kleinunternehmer: alt.kleinunternehmer,
-      ...summenFuer(positionen, alt.kleinunternehmer),
+      preisBasis: alt.preisBasis,
+      ...summenFuer(positionen, alt.kleinunternehmer, alt.preisBasis),
     }).returning().get()
     try {
       const storno = await stelle(db, benutzer.id, entwurf.id, { stornoZu: alt.nummer })

@@ -132,6 +132,22 @@ describe('Rechnungen', () => {
     expect(bestand).toBe(0)
   })
 
+  it('rechnet Bruttorechnungen centgenau und bucht genau die Bruttobeträge', async () => {
+    const c = await bereit()
+    await c.put('/api/rechnungen/profil', { preisBasis: 'brutto' })
+    const { daten: buch } = await c.post('/api/buecher', { name: 'Hauptkasse' })
+    const brutto = [
+      { bezeichnung: 'Passbilder', beschreibung: '', menge: 1, einheit: 'Satz', einzelpreis: 1500, mwst: 19 },
+      { bezeichnung: 'Fotobuch', beschreibung: '', menge: 1, einheit: 'Stk.', einzelpreis: 11900, mwst: 7 },
+    ]
+    const { daten: r } = await c.post('/api/rechnungen', { datum: '2026-11-11', ...empfaenger, positionen: brutto })
+    expect(r).toMatchObject({ preisBasis: 'brutto', summeBrutto: 13400, summeSteuer: 239 + 779, summeNetto: 1261 + 11121 })
+    await c.post(`/api/rechnungen/${r.id}/stellen`)
+    await c.post(`/api/rechnungen/${r.id}/bezahlt`, { zahlungsart: 'bar', datum: '2026-11-11', kassenbuchId: buch.id })
+    const { daten } = await c.get(`/api/buecher/${buch.id}`)
+    expect(daten.buchungen.map((b: { betrag: number }) => b.betrag)).toEqual([1500, 11900])
+  })
+
   it('nimmt nur PNG/JPG als Logo an', async () => {
     const c = await bereit()
     expect((await c.put('/api/rechnungen/profil/logo', new Uint8Array([1, 2, 3]))).status).toBe(400)

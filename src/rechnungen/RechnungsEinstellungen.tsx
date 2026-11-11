@@ -132,6 +132,13 @@ export function RechnungsEinstellungen() {
             <span>Nächste Nummer</span>
             <input type="number" min={1} value={profil.naechsteNummer} onChange={(e) => setze('naechsteNummer', Number(e.target.value))} />
           </label>
+          <label className="feld feld--inline">
+            <span>Preise in neuen Rechnungen</span>
+            <select value={profil.preisBasis} onChange={(e) => setze('preisBasis', e.target.value as 'netto' | 'brutto')}>
+              <option value="netto">netto eingeben (üblich bei Geschäftskunden)</option>
+              <option value="brutto">brutto eingeben (üblich bei Privatkunden)</option>
+            </select>
+          </label>
           <label className="feld">
             <span>Zahlungsziel in Tagen</span>
             <input type="number" min={0} max={365} value={profil.zahlungszielTage} onChange={(e) => setze('zahlungszielTage', Number(e.target.value))} />

@@ -96,6 +96,8 @@ export const rechnungsprofile = sqliteTable('rechnungsprofile', {
   iban: text('iban').notNull().default(''),
   bic: text('bic').notNull().default(''),
   kleinunternehmer: integer('kleinunternehmer', { mode: 'boolean' }).notNull().default(false),
+  /** Vorgabe für neue Rechnungen: Preise netto oder brutto eingeben */
+  preisBasis: text('preis_basis', { enum: ['netto', 'brutto'] }).notNull().default('netto'),
   zahlungszielTage: integer('zahlungsziel_tage').notNull().default(14),
   nummernFormat: text('nummern_format').notNull().default('RE-{JJJJ}-{NR}'),
   naechsteNummer: integer('naechste_nummer').notNull().default(1),
@@ -113,8 +115,9 @@ export const vorlagen = sqliteTable('vorlagen', {
   bezeichnung: text('bezeichnung').notNull(),
   beschreibung: text('beschreibung').notNull().default(''),
   einheit: text('einheit').notNull().default('Stk.'),
-  /** Einzelpreis netto in Cent */
+  /** Einzelpreis in Cent, netto oder brutto je nach preisBasis */
   einzelpreis: integer('einzelpreis').notNull(),
+  preisBasis: text('preis_basis', { enum: ['netto', 'brutto'] }).notNull().default('netto'),
   mwstSatz: integer('mwst_satz').notNull().default(19),
   erstelltAm: text('erstellt_am').notNull().default(jetzt),
 })
@@ -147,6 +150,8 @@ export const rechnungen = sqliteTable(
     /** JSON: Position[] */
     positionen: text('positionen').notNull().default('[]'),
     kleinunternehmer: integer('kleinunternehmer', { mode: 'boolean' }).notNull().default(false),
+    /** Ob die Einzelpreise der Positionen netto oder brutto gemeint sind */
+    preisBasis: text('preis_basis', { enum: ['netto', 'brutto'] }).notNull().default('netto'),
     summeNetto: integer('summe_netto').notNull().default(0),
     summeSteuer: integer('summe_steuer').notNull().default(0),
     summeBrutto: integer('summe_brutto').notNull().default(0),

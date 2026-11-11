@@ -1,5 +1,5 @@
 import type { Buchung } from './domain/kassenbuch.ts'
-import type { Position } from './domain/rechnung.ts'
+import type { Position, PreisBasis } from './domain/rechnung.ts'
 
 export interface Benutzer {
   id: number
@@ -34,6 +34,7 @@ export interface Rechnungsprofil {
   iban: string
   bic: string
   kleinunternehmer: boolean
+  preisBasis: PreisBasis
   zahlungszielTage: number
   nummernFormat: string
   naechsteNummer: number
@@ -49,6 +50,7 @@ export interface Vorlage {
   beschreibung: string
   einheit: string
   einzelpreis: number
+  preisBasis: PreisBasis
   mwstSatz: number
 }
 
@@ -77,6 +79,7 @@ export interface Rechnung extends Empfaenger {
   schlusstext: string
   positionen: Position[]
   kleinunternehmer: boolean
+  preisBasis: PreisBasis
   summeNetto: number
   summeSteuer: number
   summeBrutto: number

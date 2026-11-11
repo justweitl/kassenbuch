@@ -1,4 +1,5 @@
-import { parseEuro } from '../domain/geld.ts'
+import { formatiereEuro, parseEuro } from '../domain/geld.ts'
+import { preisUmrechnen, type PreisBasis } from '../domain/rechnung.ts'
 
 /** Euro-Eingabe inkl. negativer Beträge (z. B. Rabatt): "-10,50" → -1050 */
 export function parseEuroMitVorzeichen(eingabe: string): number | null {
@@ -19,3 +20,17 @@ export function parseMenge(eingabe: string): number | null {
 export const euroEingabe = (cent: number) => (cent / 100).toFixed(2).replace('.', ',')
 export const mengeEingabe = (menge: number) => String(menge).replace('.', ',')
 export const datumDe = (iso: string | null) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '')
+
+/** Hinweis mit dem jeweils anderen Preis, z. B. „= 12,61 € netto“ */
+export function gegenpreis(eingabe: string, satz: number, basis: PreisBasis): string {
+  const preis = parseEuroMitVorzeichen(eingabe)
+  if (preis === null || satz === 0) return ''
+  const anders: PreisBasis = basis === 'netto' ? 'brutto' : 'netto'
+  return `= ${formatiereEuro(preisUmrechnen(preis, satz, basis, anders))} ${anders}`
+}
+
+/** Preis-Eingabe in eine andere Basis umrechnen; ungültige Eingaben bleiben unverändert */
+export function eingabeUmrechnen(eingabe: string, satz: number, von: PreisBasis, nach: PreisBasis): string {
+  const preis = parseEuroMitVorzeichen(eingabe)
+  return preis === null ? eingabe : euroEingabe(preisUmrechnen(preis, satz, von, nach))
+}

@@ -1,17 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, ApiFehler, type Vorlage } from '../api.ts'
 import { formatiereEuro, MWST_SAETZE } from '../domain/geld.ts'
-import { euroEingabe, parseEuroMitVorzeichen } from './eingabe.ts'
+import type { PreisBasis } from '../domain/rechnung.ts'
+import { eingabeUmrechnen, euroEingabe, gegenpreis, parseEuroMitVorzeichen } from './eingabe.ts'
 
 interface Felder {
   bezeichnung: string
   beschreibung: string
   einheit: string
   preis: string
+  preisBasis: PreisBasis
   mwstSatz: number
 }
 
-const leer: Felder = { bezeichnung: '', beschreibung: '', einheit: 'Stk.', preis: '', mwstSatz: 19 }
+const leer: Felder = { bezeichnung: '', beschreibung: '', einheit: 'Stk.', preis: '', preisBasis: 'netto', mwstSatz: 19 }
 const EINHEITEN = ['Stk.', 'Std.', 'pauschal', 'Tag', 'km', 'm²', 'Satz']
 
 /** Produkt- und Dienstleistungsvorlagen des angemeldeten Benutzers */
@@ -28,14 +30,14 @@ export function Vorlagen() {
   function oeffne(v: Vorlage | null) {
     setFehler(null)
     setBearbeitet(v ? v.id : 'neu')
-    setFelder(v ? { bezeichnung: v.bezeichnung, beschreibung: v.beschreibung, einheit: v.einheit, preis: euroEingabe(v.einzelpreis), mwstSatz: v.mwstSatz } : leer)
+    setFelder(v ? { bezeichnung: v.bezeichnung, beschreibung: v.beschreibung, einheit: v.einheit, preis: euroEingabe(v.einzelpreis), preisBasis: v.preisBasis, mwstSatz: v.mwstSatz } : leer)
   }
 
   async function speichern(e: FormEvent) {
     e.preventDefault()
     const einzelpreis = parseEuroMitVorzeichen(felder.preis)
     if (einzelpreis === null || einzelpreis < 0) return setFehler('Preis ungültig. Beispiel: 49,90')
-    const daten = { bezeichnung: felder.bezeichnung, beschreibung: felder.beschreibung, einheit: felder.einheit, einzelpreis, mwstSatz: felder.mwstSatz }
+    const daten = { bezeichnung: felder.bezeichnung, beschreibung: felder.beschreibung, einheit: felder.einheit, einzelpreis, preisBasis: felder.preisBasis, mwstSatz: felder.mwstSatz }
     try {
       if (bearbeitet === 'neu') {
         const v = await api.vorlageAnlegen(daten)
@@ -62,7 +64,27 @@ export function Vorlagen() {
       <h3>{bearbeitet === 'neu' ? 'Neue Vorlage' : 'Vorlage bearbeiten'}</h3>
       <div className="raster">
         <label className="feld"><span>Bezeichnung</span><input value={felder.bezeichnung} onChange={(e) => setFelder({ ...felder, bezeichnung: e.target.value })} required placeholder="z. B. Passbilder" /></label>
-        <label className="feld"><span>Einzelpreis netto €</span><input value={felder.preis} onChange={(e) => setFelder({ ...felder, preis: e.target.value })} inputMode="decimal" required placeholder="0,00" /></label>
+        <div className="feld">
+          <span>Preis ist</span>
+          <div className="umschalter umschalter--klein" role="radiogroup" aria-label="Preis ist">
+            {(['netto', 'brutto'] as const).map((b) => (
+              <label key={b} className={felder.preisBasis === b ? 'ist-aktiv' : ''}>
+                <input
+                  type="radio"
+                  name="vorlage-basis"
+                  checked={felder.preisBasis === b}
+                  onChange={() => setFelder({ ...felder, preisBasis: b, preis: eingabeUmrechnen(felder.preis, felder.mwstSatz, felder.preisBasis, b) })}
+                />
+                {b}
+              </label>
+            ))}
+          </div>
+        </div>
+        <label className="feld">
+          <span>Einzelpreis {felder.preisBasis} €</span>
+          <input value={felder.preis} onChange={(e) => setFelder({ ...felder, preis: e.target.value })} inputMode="decimal" required placeholder="0,00" />
+          <small className="position__gegenpreis">{gegenpreis(felder.preis, felder.mwstSatz, felder.preisBasis)}</small>
+        </label>
         <label className="feld">
           <span>Einheit</span>
           <input value={felder.einheit} onChange={(e) => setFelder({ ...felder, einheit: e.target.value })} list="einheiten" />
@@ -101,7 +123,7 @@ export function Vorlagen() {
               <strong>{v.bezeichnung}</strong>
               {v.beschreibung && <small className="leise"><br />{v.beschreibung}</small>}
             </span>
-            <span className="vorlage__preis">{formatiereEuro(v.einzelpreis)} <small className="leise">je {v.einheit}, {v.mwstSatz} % USt.</small></span>
+            <span className="vorlage__preis">{formatiereEuro(v.einzelpreis)} <small className="leise">{v.preisBasis} je {v.einheit}, {v.mwstSatz} % USt.</small></span>
             <span className="zeile-knoepfe">
               <button type="button" className="knopf" onClick={() => oeffne(v)}>Bearbeiten</button>
               <button type="button" className="knopf knopf--loeschen" onClick={() => loeschen(v)}>Löschen</button>
