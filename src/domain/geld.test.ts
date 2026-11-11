@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatiereEuro, istMwstSatz, parseEuro, zerlegeBrutto } from './geld'
+import { formatiereEuro, istMwstSatz, parseEuro, zerlegeBrutto } from './geld.ts'
 
 describe('zerlegeBrutto', () => {
   it('rechnet 19 % aus 5,00 € heraus (Beispiel aus der Altsoftware)', () => {
