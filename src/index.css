@@ -939,3 +939,52 @@ label.knopf { display: inline-flex; align-items: center; }
   border-radius: var(--radius-klein);
   background: var(--flaeche);
 }
+
+/* Hauptbereiche ------------------------------------------------------------ */
+
+.bereiche {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1.5rem;
+}
+.bereich {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 4rem;
+  padding: 0.7rem 1.1rem;
+  border: 1.5px solid var(--linie);
+  border-radius: var(--radius);
+  background: var(--flaeche);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.bereich:hover:not(.ist-aktiv) { border-color: var(--leise); }
+.bereich__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--grund);
+  color: var(--petrol-tief);
+}
+.bereich__text { display: grid; min-width: 0; }
+.bereich__text strong { font-family: var(--display); font-size: 1.15rem; font-weight: 650; }
+.bereich__text small { font-size: 0.8rem; color: var(--leise); }
+.bereich.ist-aktiv { border-color: var(--petrol); background: var(--petrol); color: #fff; }
+.bereich.ist-aktiv .bereich__icon { background: rgb(255 255 255 / 0.18); color: #fff; }
+.bereich.ist-aktiv .bereich__text small { color: rgb(255 255 255 / 0.8); }
+
+@media (max-width: 480px) {
+  .bereich { justify-content: center; min-height: 3.25rem; padding: 0.5rem 0.75rem; }
+  .bereich__text small, .bereich__icon { display: none; }
+  .bereich__text strong { font-size: 1.05rem; }
+}
+
+@media print {
+  .bereiche { display: none; }
+}

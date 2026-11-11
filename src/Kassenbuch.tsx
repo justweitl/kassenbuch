@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, ApiFehler, type Benutzer, type Kassenbuch as Buch } from './api.ts'
+import { Bereichswahl } from './Bereichswahl.tsx'
 import { BuchAnlegen } from './BuchAnlegen.tsx'
 import { formatiereEuro } from './domain/geld.ts'
 import { monatsseite, naechsteNr, steuerUebersicht, type Buchung } from './domain/kassenbuch.ts'
@@ -214,11 +215,11 @@ function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, on
   return (
     <div className={`app${blattOffen || bearbeitet ? ' blatt-offen' : ''}`}>
       <main className="haupt">
+        <Bereichswahl aktiv="buchhaltung" onWechsel={(b) => b === 'rechnungen' && onRechnungen()} />
         <header className="kopf">
           <div className="kopf__buch">
             <span className="kopf__firma">
               {buch?.firma || benutzer.name}
-              <button type="button" className="text-knopf" onClick={onRechnungen}>Rechnungen</button>
               <button type="button" className="text-knopf" onClick={onVerwaltung}>Verwaltung</button>
               <button type="button" className="text-knopf" onClick={onAbmelden}>Abmelden</button>
             </span>

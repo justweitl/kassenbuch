@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, ApiFehler, type Kassenbuch, type Rechnung } from '../api.ts'
+import { Bereichswahl } from '../Bereichswahl.tsx'
 import { formatiereEuro } from '../domain/geld.ts'
 import { datumDe } from './eingabe.ts'
 import { RechnungBearbeiten } from './RechnungBearbeiten.tsx'
@@ -57,12 +58,12 @@ export function Rechnungen({ buecher, onZurueck }: Props) {
 
   return (
     <main className="verwaltung rechnungen">
-      <header className="verwaltung__kopf">
-        <button type="button" className="knopf" onClick={offeneRechnung ? () => setOffen(null) : onZurueck}>
-          {offeneRechnung ? '‹ Alle Rechnungen' : '‹ Zurück zum Kassenbuch'}
-        </button>
-        <h1>Rechnungen</h1>
-      </header>
+      <Bereichswahl aktiv="rechnungen" onWechsel={(b) => b === 'buchhaltung' && onZurueck()} />
+      {offeneRechnung && (
+        <header className="verwaltung__kopf">
+          <button type="button" className="knopf" onClick={() => setOffen(null)}>‹ Alle Rechnungen</button>
+        </header>
+      )}
 
       {!offeneRechnung && (
         <nav className="reiter" aria-label="Bereich">
