@@ -1,26 +1,35 @@
-# --- Bauen -----------------------------------------------------------------
-FROM node:22-bookworm-slim AS bau
+# syntax=docker/dockerfile:1
+
+# --- Oberfläche bauen --------------------------------------------------------
+# Läuft immer auf der Plattform des Build-Rechners (BUILDPLATFORM). Die Bau-Werkzeuge
+# (Vite/Rolldown) brauchen eine CPU mit AVX und werden für Zielplattformen nicht emuliert.
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS oberflaeche
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npx vite build
+
+# --- Laufzeit-Abhängigkeiten für die Zielplattform ---------------------------
+FROM node:22-bookworm-slim AS abhaengigkeiten
 WORKDIR /app
 # Werkzeuge, falls better-sqlite3 nicht als Fertigpaket verfügbar ist
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
-RUN npm ci
-COPY . .
-# Nur bauen, ohne Typprüfung: Die läuft bei der Entwicklung (npm run build / npm test).
-# Der native TypeScript-Compiler startet nicht auf jeder virtuellen CPU.
-RUN npx vite build && npm prune --omit=dev
+RUN npm ci --omit=dev
 
-# --- Ausführen -------------------------------------------------------------
+# --- Ausführen ---------------------------------------------------------------
+# Braucht keine besonderen CPU-Befehle (läuft auch auf älteren oder virtuellen CPUs)
 FROM node:22-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
     KASSENBUCH_DB=/daten/kassenbuch.sqlite
-COPY --from=bau /app/package.json ./
-COPY --from=bau /app/node_modules ./node_modules
-COPY --from=bau /app/dist ./dist
-COPY --from=bau /app/server ./server
-COPY --from=bau /app/src/domain ./src/domain
+COPY package.json ./
+COPY --from=abhaengigkeiten /app/node_modules ./node_modules
+COPY --from=oberflaeche /app/dist ./dist
+COPY server ./server
+COPY src/domain ./src/domain
 RUN mkdir -p /daten && chown node:node /daten
 USER node
 VOLUME /daten

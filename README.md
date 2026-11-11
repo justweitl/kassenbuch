@@ -15,18 +15,42 @@ Ersetzt die bisher genutzte Desktop-Software „FGS Kassenbuch 7.5.3“ und kann
 
 ## Betrieb mit Docker
 
+Das Image wird bei jedem Push von GitHub Actions gebaut (Intel/AMD und ARM) und unter
+`ghcr.io/justweitl/kassenbuch` abgelegt. Der Server baut nichts selbst, er lädt nur das fertige Image.
+
+| Tag | Stand |
+|---|---|
+| `latest` | Branch `main` |
+| `<branch>` | letzter Push auf diesen Branch (`/` wird zu `-`) |
+| `sha-<commit>` | genau ein Commit |
+| `1.2.0` | Git-Tag `v1.2.0` |
+
+Einmalig auf dem Server (das Repo ist privat, deshalb Anmeldung an der Registry):
+
 ```bash
+gh auth refresh -s read:packages
+gh auth token | docker login ghcr.io -u <github-benutzer> --password-stdin
+mkdir -p daten && sudo chown 1000:1000 daten
+```
+
+Starten und aktualisieren:
+
+```bash
+docker compose pull
 docker compose up -d
 ```
+
+Einen anderen Stand als `latest` wählt man in einer Datei `.env` neben `compose.yaml`,
+z. B. `KASSENBUCH_TAG=claude-quirky-mayer-kw752b`.
 
 Danach im Browser `http://<rechner>:4000` öffnen. Beim ersten Aufruf wird das erste Benutzerkonto
 angelegt; es kann weitere Konten anlegen.
 
 - Die Datenbank liegt in `./daten/kassenbuch.sqlite`. **Diesen Ordner regelmäßig sichern.**
-- Der Container läuft als Benutzer `node` (UID 1000); der Ordner `./daten` muss für ihn beschreibbar sein
-  (`sudo chown 1000:1000 daten`).
-- Wird die Software über das Internet erreichbar gemacht (z. B. Hetzner), gehört ein Reverse-Proxy mit HTTPS
-  davor (z. B. Caddy) und `KASSENBUCH_HTTPS=1` in `compose.yaml`.
+- Wird die Software über das Internet erreichbar gemacht, gehört ein Reverse-Proxy mit HTTPS davor
+  (z. B. Caddy) und `KASSENBUCH_HTTPS=1` in `compose.yaml`.
+- Selbst bauen (`docker build .`) geht nur auf Rechnern mit AVX-fähiger CPU; die Bau-Werkzeuge brauchen das.
+  Das fertige Image läuft auch ohne AVX.
 
 ## Entwicklung
 
