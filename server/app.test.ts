@@ -57,6 +57,9 @@ describe('Einrichtung und Anmeldung', () => {
     expect(r.daten).toMatchObject({ anmeldename: 'admin', istAdmin: true })
     expect((await c.get('/api/ich')).status).toBe(200)
     expect((await client().post('/api/einrichtung', admin)).status).toBe(409)
+    // Kurze Anmeldenamen wie Initialen sind erlaubt, einzelne Zeichen nicht
+    expect((await c.post('/api/benutzer', { name: 'D W', anmeldename: 'dw', passwort: 'geheim-genug-123' })).status).toBe(201)
+    expect((await c.post('/api/benutzer', { name: 'X', anmeldename: 'x', passwort: 'geheim-genug-123' })).status).toBe(400)
   })
 
   it('verweigert falsche Passwörter und unangemeldete Zugriffe', async () => {

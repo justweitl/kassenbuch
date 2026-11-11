@@ -52,7 +52,7 @@ const anmeldeSchema = z.object({
 
 const neuerBenutzerSchema = z.object({
   name: z.string().trim().min(1, 'Name fehlt.').max(100),
-  anmeldename: z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,40}$/, 'Anmeldename: 3 bis 40 Zeichen, nur Kleinbuchstaben, Ziffern, Punkt, Binde- und Unterstrich.'),
+  anmeldename: z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{2,40}$/, 'Anmeldename: 2 bis 40 Zeichen, nur Kleinbuchstaben, Ziffern, Punkt, Binde- und Unterstrich.'),
   passwort: z.string().min(MIN_PASSWORTLAENGE, `Das Passwort muss mindestens ${MIN_PASSWORTLAENGE} Zeichen lang sein.`).max(200),
 })
 

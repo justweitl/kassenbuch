@@ -43,7 +43,7 @@ export function Anmeldung({ einrichtung, onAngemeldet }: Props) {
           </label>
         )}
         <label className="feld">
-          <span>Anmeldename</span>
+          <span>Anmeldename{einrichtung ? ' (mindestens 2 Zeichen: Buchstaben, Ziffern, Punkt, - oder _)' : ''}</span>
           <input value={anmeldename} onChange={(e) => setAnmeldename(e.target.value)} autoComplete="username" autoCapitalize="none" required />
         </label>
         <label className="feld">
