@@ -90,3 +90,4 @@ Serverstart automatisch angewendet.
 - [Anforderungen aus der Altsoftware](docs/anforderungen.md)
 - [Entscheidungen](docs/entscheidungen.md)
 - [Design-Konzept](docs/design.md)
+- [Server einrichten (Schritt für Schritt)](docs/server-einrichtung.md)
