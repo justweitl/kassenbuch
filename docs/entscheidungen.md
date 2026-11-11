@@ -1,17 +1,34 @@
-# Offene Entscheidungen
+# Entscheidungen
 
-| # | Frage | Optionen | Empfehlung |
-|---|---|---|---|
-| 1 | Wo liegen die Daten? | a) nur im Browser (IndexedDB, offline, keine Server-Kosten) · b) eigener Server mit Datenbank (geräteübergreifend, Backup zentral) · c) beides: offline-fähig mit Synchronisation | b) – Tablet und PC sollen dieselben Daten sehen; c) als spätere Ausbaustufe |
-| 2 | Wer nutzt die Software? | nur ich · mehrere Kunden mit eigenem Login · Berater sieht Bücher mehrerer Kunden | klären |
-| 3 | Was heißt „Verschiedene für einen Kunden“? | mehrere Kassenbücher je Kunde · mehrere Kategorien-Sets · mehrere Benutzer je Kunde | klären |
-| 4 | GoBD-Strenge | wie Altsoftware (frei bearbeiten/löschen) · Festschreibung + Storno | Festschreibung + Storno |
-| 5 | Datenübernahme aus der Altsoftware (`datenbank.Cdb`) | ja / nein / nur Anfangsbestand | klären – Dateiformat müsste untersucht werden |
-| 6 | Hosting | eigener Server/VPS · Cloud-Anbieter (EU) · lokal im Netzwerk | klären |
-| 7 | Ausdruck | Browser-Druck (CSS) · PDF-Erzeugung | PDF, damit das Layout auf allen Geräten gleich ist |
+## Getroffen (11.11.2026)
 
-## Bereits entschieden
+| Thema | Entscheidung |
+|---|---|
+| Datenhaltung | Zentrale Datenbank auf dem Server; alle Geräte sehen dieselben Daten |
+| Nutzer | Familie, eigene Benutzerkonten je Person |
+| Bücher | Jede Person kann mehrere Kassenbücher führen |
+| GoBD | Buchungen bleiben änderbar, bis sie **manuell festgeschrieben** werden; danach nur Storno |
+| Altdaten | Import der FGS-`.Cdb`-Dateien (je Datei ein Buch) – umgesetzt in `server/import/` |
+| Betrieb | Zuhause selbst gehostet; bei Freigabe nach außen auf Hetzner |
+| Design | Tablet zuerst, siehe [design.md](design.md) |
 
-- Frontend: Vite + React + TypeScript (funktioniert für alle Optionen bei Frage 1)
-- Beträge intern in ganzen Cent
-- MwSt-Sätze als Auswahl, keine Freitexteingabe
+## Technischer Vorschlag (noch abzustimmen)
+
+- **Backend:** Node.js 22 mit TypeScript, kleine HTTP-API (Fastify oder Hono)
+- **Datenbank:** SQLite über das eingebaute `node:sqlite` – eine Datei, einfaches Backup,
+  keine native Kompilierung. Für den Familienbetrieb mehr als ausreichend; ein späterer
+  Wechsel auf PostgreSQL bleibt möglich.
+- **Anmeldung:** Benutzername + Passwort (Argon2/scrypt), Sitzungs-Cookie
+- **Auslieferung:** ein Docker-Container (API + gebaute Oberfläche), zuhause hinter dem Router,
+  auf Hetzner hinter Caddy mit automatischem HTTPS
+- **Protokoll:** Jede Änderung an einer Buchung wird mit altem und neuem Wert protokolliert
+
+## Erkenntnisse zur Altdatenbank
+
+- `.Cdb` = SQLite, Seitengröße 1024 Byte, jede Seite mit demselben Schlüsselstrom XOR-verschlüsselt
+- Tabellen: `Besitzer` (Inhaber, Anschrift, Einstellungen) und `cb2` (Buchungen:
+  `DatumB` JJJJMMTT, `lfdNr`, `Beschreibung`, `Categorie`, `Categorie2`, `Tax`, `GeldIN`, `GeldOut`,
+  `cdb1` = Erfassungszeitpunkt)
+- Ein Kassenbuch = eine Datei („Buchwechsel“ öffnet eine andere Datei)
+- Offen: Ob alle Dateien denselben Schlüssel nutzen, muss eine echte Datei zeigen.
+  Der Import erkennt einen falschen Schlüssel und meldet das verständlich.

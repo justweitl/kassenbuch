@@ -22,4 +22,5 @@ npm run build    # Typprüfung + Produktions-Build
 ## Dokumentation
 
 - [Anforderungen aus der Altsoftware](docs/anforderungen.md)
-- [Offene Entscheidungen](docs/entscheidungen.md)
+- [Entscheidungen](docs/entscheidungen.md)
+- [Design-Konzept](docs/design.md)

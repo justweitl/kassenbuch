@@ -1,4 +1,432 @@
-/* Bewusst leer: Das Design-System wird nach der Design-Abstimmung angelegt. */
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/500.css';
+@import '@fontsource/barlow/600.css';
+@import '@fontsource/barlow-semi-condensed/400.css';
+@import '@fontsource/barlow-semi-condensed/500.css';
+@import '@fontsource/barlow-semi-condensed/600.css';
+
 :root {
-  font-family: system-ui, sans-serif;
+  --papier: #edf2ec;
+  --zeilenpapier: #f8faf6;
+  --druckgruen: #2d5a4a;
+  --linie: #c5d5c9;
+  --tinte: #1d3f8f;
+  --rot: #b3261e;
+
+  --schrift: 'Barlow', system-ui, sans-serif;
+  --schrift-schmal: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
+
+  --spalten: 4.5rem 2.75rem minmax(8rem, 1fr) 9rem 5rem 7rem 7rem 7.5rem;
+  --zeilenhoehe: 3rem;
+
+  color: var(--druckgruen);
+  background: var(--papier);
+  font-family: var(--schrift);
+  font-size: 17px;
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+
+:focus-visible {
+  outline: 3px solid var(--tinte);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+.rot { color: var(--rot); }
+
+.seite {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+/* Kopf ------------------------------------------------------------------ */
+
+.kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding: 1.25rem 0 1rem;
+}
+
+.kopf__titel {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.buchwahl select {
+  min-height: 2.75rem;
+  padding: 0 2.25rem 0 0.75rem;
+  border: 1.5px solid var(--druckgruen);
+  border-radius: 6px;
+  background: var(--zeilenpapier) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%232d5a4a' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 0.75rem center;
+  appearance: none;
+  font-weight: 500;
+  color: var(--tinte);
+}
+
+.monatswahl {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.monatswahl button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.monatswahl button:hover { background: var(--linie); }
+
+.monatswahl__name {
+  min-width: 9.5rem;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.kopf__bestand {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.kopf__bestand strong { color: var(--tinte); font-weight: 600; }
+
+/* Ledger ---------------------------------------------------------------- */
+
+.buch {
+  background: var(--zeilenpapier);
+  border: 1.5px solid var(--druckgruen);
+  border-radius: 4px;
+  font-family: var(--schrift-schmal);
+  font-variant-numeric: tabular-nums;
+  align-self: start;
+}
+
+.zeile {
+  display: grid;
+  grid-template-columns: var(--spalten);
+  align-items: center;
+  min-height: var(--zeilenhoehe);
+  border-bottom: 1px solid var(--linie);
+}
+
+.zeile > span, .zeile__knopf > span {
+  padding: 0.35rem 0.6rem;
+  border-left: 1px solid var(--linie);
+  min-height: var(--zeilenhoehe);
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.zeile > span:first-child, .zeile__knopf > span:first-child { border-left: 0; }
+
+.zeile--kopf {
+  min-height: 2.5rem;
+  border-bottom: 1.5px solid var(--druckgruen);
+  font-weight: 600;
+  font-size: 0.88rem;
+  letter-spacing: 0.02em;
+}
+.zeile--kopf > span { min-height: 2.5rem; }
+
+.z-betrag, .z-mwst { justify-content: flex-end; text-align: right; }
+.z-nr { justify-content: flex-end; }
+
+.zeile--uebertrag { font-style: italic; }
+.zeile--uebertrag .z-text { grid-column: 1 / 8; }
+.zeile--uebertrag .z-bestand { grid-column: 8; justify-content: flex-end; color: var(--tinte); font-style: normal; }
+
+/* Eingetragene Daten in Tinte */
+.zeile--buchung { color: var(--tinte); }
+.zeile--buchung .z-aus { color: var(--rot); }
+.zeile--buchung .z-nr, .zeile--buchung .z-datum { color: var(--druckgruen); }
+.zeile--buchung .z-mwst { flex-direction: column; align-items: flex-end; justify-content: center; line-height: 1.15; }
+.z-mwst small { font-size: 0.78rem; opacity: 0.75; }
+
+.zeile__knopf {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
+}
+.zeile__knopf:hover { background: #eef3fb; }
+
+.ist-bearbeitet { background: #e3eaf8; }
+
+.ist-abschluss {
+  position: relative;
+  border-bottom: 4px double var(--druckgruen);
+  margin-bottom: 1.6rem;
+}
+.ist-abschluss::after {
+  content: 'festgeschrieben bis ' attr(data-fest-bis);
+  position: absolute;
+  right: 0.6rem;
+  top: calc(100% + 0.25rem);
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--druckgruen);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ist-neu { animation: tinte 1.6s ease-out; }
+  @keyframes tinte { from { background: #c9d6f2; } to { background: transparent; } }
+}
+
+.leer {
+  margin: 0;
+  padding: 1.25rem 0.6rem;
+  font-family: var(--schrift);
+  color: var(--druckgruen);
+}
+
+/* Eingabezeile: die nächste freie Zeile im Buch ---------------------------- */
+
+.eingabe {
+  display: grid;
+  grid-template-columns: 10rem 2.75rem 15rem minmax(8rem, 1fr) 13rem;
+  grid-template-areas:
+    'datum nr besch besch kat'
+    'mwst richtung richtung betrag knoepfe'
+    'fehler fehler fehler fehler fehler';
+  gap: 0.6rem 0.75rem;
+  padding: 0.9rem 0.6rem 1rem;
+  border-bottom: 1.5px solid var(--druckgruen);
+  font-family: var(--schrift);
+}
+.eingabe--aendern { background: #e3eaf8; }
+
+.eingabe .z-datum { grid-area: datum; }
+.eingabe .z-nr { grid-area: nr; }
+.eingabe .z-besch { grid-area: besch; }
+.eingabe .z-kat { grid-area: kat; }
+.eingabe .z-mwst { grid-area: mwst; text-align: left; }
+.eingabe .richtung { grid-area: richtung; }
+.eingabe .feld--betrag { grid-area: betrag; }
+.eingabe__knoepfe { grid-area: knoepfe; }
+.eingabe__fehler { grid-area: fehler; }
+
+.feld {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.feld > span, .feld legend {
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 0;
+}
+.feld.z-nr { align-items: flex-end; }
+.feld output {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.feld input, .feld select {
+  min-height: 2.75rem;
+  width: 100%;
+  padding: 0 0.6rem;
+  border: 0;
+  border-bottom: 2px solid var(--druckgruen);
+  border-radius: 4px 4px 0 0;
+  background: rgb(255 255 255 / 0.85);
+  color: var(--tinte);
+  font-weight: 500;
+}
+.feld input::placeholder { color: #8aa396; font-weight: 400; }
+.feld input:focus-visible, .feld select:focus-visible {
+  outline: 0;
+  border-bottom-color: var(--tinte);
+  box-shadow: 0 2px 0 var(--tinte);
+}
+.feld--betrag input { text-align: right; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+
+.richtung {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.richtung legend { width: 100%; margin-bottom: 0.2rem; float: left; }
+.richtung label {
+  position: relative;
+  flex: 1;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.9rem;
+  border: 1.5px solid var(--druckgruen);
+  font-weight: 500;
+  cursor: pointer;
+}
+.richtung label:first-of-type { border-radius: 6px 0 0 6px; }
+.richtung label:last-of-type { border-radius: 0 6px 6px 0; border-left: 0; }
+.richtung input { position: absolute; opacity: 0; pointer-events: none; }
+.richtung label:has(input:focus-visible) { outline: 3px solid var(--tinte); outline-offset: 2px; }
+.richtung .ist-aktiv { background: var(--tinte); border-color: var(--tinte); color: #fff; }
+.richtung .ist-aktiv.rot { background: var(--rot); border-color: var(--rot); }
+
+.eingabe__knoepfe {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+.eingabe__knoepfe .knopf:first-child { flex: 1; }
+
+.eingabe__fehler {
+  margin: 0;
+  color: var(--rot);
+  font-weight: 500;
+}
+
+/* Abschluss der Monatsseite ----------------------------------------------- */
+
+.abschluss {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 2rem;
+  padding: 0.9rem 0.6rem 1.1rem;
+  font-family: var(--schrift);
+}
+.abschluss__titel { font-weight: 600; margin-right: auto; }
+.abschluss__wert strong { margin-left: 0.4rem; font-weight: 600; color: var(--tinte); }
+.abschluss__wert .rot { color: var(--rot); }
+.abschluss__end strong {
+  font-size: 1.2rem;
+  border-bottom: 4px double currentColor;
+}
+
+/* Knöpfe --------------------------------------------------------------- */
+
+.knopf {
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 1.5px solid var(--druckgruen);
+  border-radius: 6px;
+  background: var(--druckgruen);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.knopf:hover { background: #234a3c; }
+.knopf--rahmen, .knopf--leise { background: transparent; color: var(--druckgruen); }
+.knopf--rahmen:hover, .knopf--leise:hover { background: var(--linie); }
+.knopf--leise { border-color: transparent; padding: 0 0.75rem; }
+.knopf--leise.rot { color: var(--rot); }
+.knopf:disabled { opacity: 0.45; cursor: default; background: transparent; color: var(--druckgruen); }
+
+.aktionen {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1.25rem 0 1.5rem;
+}
+
+/* Hochformat und Handy: jede Buchung über zwei Ebenen ----------------------- */
+
+@media (max-width: 960px) {
+  :root { --zeilenhoehe: 2.25rem; }
+
+  .seite { padding: 0 0.75rem; }
+
+  .zeile--kopf { display: none; }
+
+  .zeile--buchung, .zeile__knopf {
+    grid-template-columns: 4rem 1fr auto auto;
+    grid-template-areas:
+      'datum besch besch betrag'
+      'nr kat mwst bestand';
+    padding: 0.35rem 0;
+  }
+  .zeile__knopf { grid-template-columns: inherit; grid-template-areas: inherit; padding: 0; }
+
+  .zeile > span, .zeile__knopf > span { border-left: 0; min-height: 0; padding: 0.1rem 0.6rem; }
+  .z-datum { grid-area: datum; white-space: nowrap; }
+  .z-nr { grid-area: nr; justify-content: flex-start; font-size: 0.85rem; }
+  .z-besch { grid-area: besch; font-weight: 500; }
+  .z-kat { grid-area: kat; font-size: 0.85rem; color: var(--druckgruen); }
+  .zeile--buchung .z-mwst { grid-area: mwst; flex-direction: row; gap: 0.4rem; align-items: baseline; font-size: 0.85rem; }
+  .z-ein, .z-aus { grid-area: betrag; }
+  .z-ein:empty, .z-aus:empty { display: none !important; }
+  .z-aus::before { content: '−\2009'; }
+  .zeile--buchung .z-bestand { grid-area: bestand; font-size: 0.85rem; color: var(--druckgruen); }
+
+  .zeile--uebertrag { grid-template-columns: 1fr auto; padding: 0.4rem 0; }
+  .zeile--uebertrag .z-text, .zeile--uebertrag .z-bestand { grid-column: auto; }
+
+  .eingabe {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      'besch besch'
+      'betrag richtung'
+      'datum kat'
+      'mwst nr'
+      'knoepfe knoepfe'
+      'fehler fehler';
+  }
+  .feld.z-nr { align-items: flex-start; }
+
+  .abschluss { gap: 0.4rem 1.25rem; }
+  .abschluss__titel { width: 100%; }
+
+  .aktionen { flex-wrap: wrap; }
+  .aktionen .knopf { flex: 1; }
+}
+
+@media (max-width: 560px) {
+  .kopf { gap: 0.5rem 1rem; }
+  .monatswahl { margin-left: 0; order: 3; }
+  .kopf__bestand { order: 2; margin-left: auto; }
+
+  .eingabe {
+    grid-template-areas:
+      'besch besch'
+      'richtung richtung'
+      'betrag datum'
+      'kat mwst'
+      'knoepfe knoepfe'
+      'fehler fehler';
+  }
+  .eingabe .z-nr { display: none; }
+}
+
+/* Druck ------------------------------------------------------------------ */
+
+@media print {
+  :root { background: #fff; font-size: 11pt; }
+  .eingabe, .aktionen, .monatswahl button, .buchwahl, .kopf__bestand { display: none; }
+  .buch { border: 0; }
+  .zeile__knopf { cursor: auto; }
 }
