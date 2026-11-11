@@ -1,7 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import Database from 'better-sqlite3'
 import { istMwstSatz, type Cent } from '../../src/domain/geld.ts'
 import { FGS_SCHLUESSELSTROM_BASE64, FGS_SEITENGROESSE } from './fgs-schluessel.ts'
 
@@ -68,54 +65,49 @@ function zuIsoDatum(datumB: string): string {
 
 /** Liest Inhaber und Buchungen aus einer .Cdb-Datei. */
 export function leseCdb(daten: Uint8Array): FgsKassenbuch {
-  const verzeichnis = mkdtempSync(join(tmpdir(), 'fgs-import-'))
-  const pfad = join(verzeichnis, 'kassenbuch.sqlite')
+  // better-sqlite3 öffnet die entschlüsselte Datenbank direkt aus dem Speicher
+  const db = new Database(entschluesseleCdb(daten), { readonly: true })
   try {
-    writeFileSync(pfad, entschluesseleCdb(daten))
-    const db = new DatabaseSync(pfad, { readOnly: true })
-    try {
-      const b = db.prepare('SELECT * FROM Besitzer ORDER BY ID LIMIT 1').get()
-      const besitzer: FgsBesitzer | null = b
-        ? {
-            name1: text(b.Name1),
-            name2: text(b.Name2),
-            strasse: text(b.street),
-            plz: text(b.plz),
-            ort: text(b.ort),
-            email: text(b.email),
-            waehrung: text(b.Waehrung),
-          }
-        : null
+    const b = db.prepare('SELECT * FROM Besitzer ORDER BY ID LIMIT 1').get() as Record<string, unknown> | undefined
+    const besitzer: FgsBesitzer | null = b
+      ? {
+          name1: text(b.Name1),
+          name2: text(b.Name2),
+          strasse: text(b.street),
+          plz: text(b.plz),
+          ort: text(b.ort),
+          email: text(b.email),
+          waehrung: text(b.Waehrung),
+        }
+      : null
 
-      const buchungen = db
-        .prepare('SELECT * FROM cb2 ORDER BY DatumB, sNUM, ID')
-        .all()
-        .map((z): FgsBuchung => {
-          const mwstProzent = Number(z.Tax ?? 0)
-          const eingang = zuCent(z.GeldIN)
-          const ausgang = zuCent(z.GeldOut)
-          const hinweise: string[] = []
-          if (!istMwstSatz(mwstProzent)) hinweise.push(`Ungültiger MwSt-Satz ${mwstProzent} %`)
-          if (eingang !== 0 && ausgang !== 0) hinweise.push('Eingang und Ausgang gleichzeitig gefüllt')
-          if (eingang < 0 || ausgang < 0) hinweise.push('Negativer Betrag')
-          return {
-            altId: Number(z.ID),
-            datum: zuIsoDatum(text(z.DatumB)),
-            nr: text(z.lfdNr),
-            beschreibung: text(z.Beschreibung),
-            kategorie: text(z.Categorie),
-            mwstProzent,
-            eingang,
-            ausgang,
-            erfasstAm: z.cdb1 == null ? null : text(z.cdb1),
-            hinweise,
-          }
-        })
-      return { besitzer, buchungen }
-    } finally {
-      db.close()
-    }
+    const buchungen = db
+      .prepare('SELECT * FROM cb2 ORDER BY DatumB, sNUM, ID')
+      .all()
+      .map((zeile): FgsBuchung => {
+        const z = zeile as Record<string, unknown>
+        const mwstProzent = Number(z.Tax ?? 0)
+        const eingang = zuCent(z.GeldIN)
+        const ausgang = zuCent(z.GeldOut)
+        const hinweise: string[] = []
+        if (!istMwstSatz(mwstProzent)) hinweise.push(`Ungültiger MwSt-Satz ${mwstProzent} %`)
+        if (eingang !== 0 && ausgang !== 0) hinweise.push('Eingang und Ausgang gleichzeitig gefüllt')
+        if (eingang < 0 || ausgang < 0) hinweise.push('Negativer Betrag')
+        return {
+          altId: Number(z.ID),
+          datum: zuIsoDatum(text(z.DatumB)),
+          nr: text(z.lfdNr),
+          beschreibung: text(z.Beschreibung),
+          kategorie: text(z.Categorie),
+          mwstProzent,
+          eingang,
+          ausgang,
+          erfasstAm: z.cdb1 == null ? null : text(z.cdb1),
+          hinweise,
+        }
+      })
+    return { besitzer, buchungen }
   } finally {
-    rmSync(verzeichnis, { recursive: true, force: true })
+    db.close()
   }
 }

@@ -1,4 +1,4 @@
-import { zerlegeBrutto, type Cent, type MwstSatz } from './geld.ts'
+import { zerlegeBrutto, type Cent } from './geld.ts'
 
 export type Richtung = 'eingang' | 'ausgang'
 
@@ -11,11 +11,16 @@ export interface Buchung {
   beleg: string
   beschreibung: string
   kategorie: string
-  mwst: MwstSatz
+  /** Steuersatz in Prozent; neue Buchungen nur 0, 7 oder 19, Altdaten ggf. abweichend */
+  mwst: number
   richtung: Richtung
   /** Bruttobetrag, immer positiv */
   betrag: Cent
   festgeschrieben: boolean
+  /** ID der stornierten Buchung, falls dies eine Stornobuchung ist */
+  stornoVon?: string | null
+  /** ID der Stornobuchung, falls diese Buchung storniert wurde */
+  storniertDurch?: string | null
 }
 
 export interface Zeile extends Buchung {
@@ -70,7 +75,7 @@ export function naechsteNr(buchungen: readonly Buchung[]): number {
 }
 
 export interface SteuerPosten {
-  satz: MwstSatz
+  satz: number
   netto: Cent
   mwst: Cent
   brutto: Cent
@@ -87,15 +92,23 @@ export interface SteuerUebersicht {
   zahllast: Cent
 }
 
-/** Netto, MwSt und Brutto je Steuersatz, getrennt nach Einnahmen und Ausgaben. */
+/**
+ * Netto, MwSt und Brutto je Steuersatz, getrennt nach Einnahmen und Ausgaben.
+ * Stornobuchungen mindern die Seite der stornierten Buchung (Storno einer Ausgabe mindert die
+ * Vorsteuer, statt als Einnahme Umsatzsteuer zu erzeugen).
+ */
 export function steuerUebersicht(zeilen: readonly Zeile[]): SteuerUebersicht {
   const gruppiere = (richtung: Richtung) => {
-    const posten = new Map<MwstSatz, SteuerPosten>()
-    for (const z of zeilen.filter((x) => x.richtung === richtung)) {
+    const posten = new Map<number, SteuerPosten>()
+    for (const z of zeilen) {
+      const istStorno = Boolean(z.stornoVon)
+      const seite: Richtung = istStorno ? (z.richtung === 'eingang' ? 'ausgang' : 'eingang') : z.richtung
+      if (seite !== richtung) continue
+      const f = istStorno ? -1 : 1
       const p = posten.get(z.mwst) ?? { satz: z.mwst, netto: 0, mwst: 0, brutto: 0 }
-      p.netto += z.netto
-      p.mwst += z.mwstBetrag
-      p.brutto += z.betrag
+      p.netto += f * z.netto
+      p.mwst += f * z.mwstBetrag
+      p.brutto += f * z.betrag
       posten.set(z.mwst, p)
     }
     return [...posten.values()].sort((a, b) => b.satz - a.satz)

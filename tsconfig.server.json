@@ -15,5 +15,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["server", "src/domain"]
+  "include": ["server", "src/domain", "drizzle.config.ts"]
 }

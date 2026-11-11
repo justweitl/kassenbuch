@@ -1,0 +1,13 @@
+# Betrieb zuhause: docker compose up -d
+# Die Datenbank liegt im Ordner ./daten neben dieser Datei – diesen Ordner regelmäßig sichern.
+services:
+  kassenbuch:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./daten:/daten
+    environment:
+      # Auf 1 setzen, sobald die Software per HTTPS erreichbar ist (z. B. hinter Caddy auf Hetzner)
+      KASSENBUCH_HTTPS: "0"

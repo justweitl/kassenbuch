@@ -39,3 +39,12 @@ describe('steuerUebersicht', () => {
     expect(u.zahllast).toBe(3321)
   })
 })
+
+it('Storno einer Ausgabe mindert die Vorsteuer statt Umsatzsteuer zu erzeugen', () => {
+  const ausgabe = b('2026-11-02', 'ausgang', 2380)
+  const storno = { ...b('2026-11-03', 'eingang', 2380), stornoVon: ausgabe.id }
+  const s = monatsseite([b('2026-11-01', 'eingang', 10000), ausgabe, storno], '2026-11')
+  const u = steuerUebersicht(s.zeilen)
+  expect(u.vorsteuer).toBe(0)
+  expect(u.umsatzsteuer).toBe(1597)
+})

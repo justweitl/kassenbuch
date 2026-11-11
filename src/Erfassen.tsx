@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
-import { formatiereEuro, MWST_SAETZE, parseEuro, zerlegeBrutto, type MwstSatz } from './domain/geld.ts'
+import { formatiereEuro, istMwstSatz, MWST_SAETZE, parseEuro, zerlegeBrutto, type MwstSatz } from './domain/geld.ts'
 import type { Buchung, Richtung } from './domain/kassenbuch.ts'
 import { heuteIso, verschiebeTag } from './datum.ts'
 
@@ -10,8 +10,9 @@ interface Props {
   naechsteNr: number
   kategorien: string[]
   /** Gibt eine Fehlermeldung zurück, wenn nicht gespeichert werden konnte. */
-  onSpeichern: (entwurf: Entwurf) => string | null
-  onLoeschen: (buchung: Buchung) => string | null
+  onSpeichern: (entwurf: Entwurf) => Promise<string | null>
+  onLoeschen: (buchung: Buchung) => Promise<string | null>
+  onStornieren: (buchung: Buchung) => Promise<string | null>
   onAbbrechen: () => void
 }
 
@@ -26,7 +27,7 @@ function tippe(betrag: string, taste: string) {
   return betrag.length >= 9 ? betrag : betrag + taste
 }
 
-export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLoeschen, onAbbrechen }: Props) {
+export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLoeschen, onStornieren, onAbbrechen }: Props) {
   const id = useId()
   const [richtung, setRichtung] = useState<Richtung>(bearbeitet?.richtung ?? 'ausgang')
   const [betrag, setBetrag] = useState(bearbeitet ? (bearbeitet.betrag / 100).toFixed(2).replace('.', ',') : '')
@@ -34,7 +35,7 @@ export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLo
   const [beleg, setBeleg] = useState(bearbeitet?.beleg ?? '')
   const [kategorie, setKategorie] = useState(bearbeitet?.kategorie ?? '')
   const [datum, setDatum] = useState(bearbeitet?.datum ?? heuteIso())
-  const [mwst, setMwst] = useState<MwstSatz>(bearbeitet?.mwst ?? 19)
+  const [mwst, setMwst] = useState<MwstSatz>(bearbeitet && istMwstSatz(bearbeitet.mwst) ? bearbeitet.mwst : 19)
   const [fehler, setFehler] = useState<string | null>(null)
   const [touch] = useState(istTouch)
 
@@ -48,12 +49,29 @@ export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLo
     ? `Netto ${formatiereEuro(teile.netto)} + ${mwst} % ${richtung === 'ausgang' ? 'Vorsteuer' : 'USt'} ${formatiereEuro(teile.mwst)}`
     : 'Bruttobetrag laut Beleg'
 
-  function absenden(e: FormEvent) {
+  const [laeuft, setLaeuft] = useState(false)
+  const gesperrt = bearbeitet?.festgeschrieben ?? false
+  const istStorniert = Boolean(bearbeitet?.storniertDurch)
+  const istStorno = Boolean(bearbeitet?.stornoVon)
+
+  async function aktion(f: () => Promise<string | null>) {
+    setLaeuft(true)
+    try {
+      setFehler(await f())
+    } finally {
+      setLaeuft(false)
+    }
+  }
+
+  async function absenden(e: FormEvent) {
     e.preventDefault()
+    if (gesperrt) return
     const cent = parseEuro(betrag)
     if (cent === null || cent === 0) return setFehler('Betrag fehlt. Tippe ein, wie viel Geld bewegt wurde, z. B. 12,50.')
     if (!beschreibung.trim()) return setFehler('Buchungstext fehlt. Beschreibe kurz den Geschäftsvorfall.')
-    const meldung = onSpeichern({ datum, beleg: beleg.trim(), beschreibung: beschreibung.trim(), kategorie: kategorie.trim(), mwst, richtung, betrag: cent })
+    setLaeuft(true)
+    const meldung = await onSpeichern({ datum, beleg: beleg.trim(), beschreibung: beschreibung.trim(), kategorie: kategorie.trim(), mwst, richtung, betrag: cent })
+    setLaeuft(false)
     setFehler(meldung)
     if (!meldung && !bearbeitet) {
       setBetrag('')
@@ -65,10 +83,21 @@ export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLo
   return (
     <form className="erfassen" onSubmit={absenden} aria-labelledby={`${id}-titel`}>
       <header className="erfassen__kopf">
-        <h2 id={`${id}-titel`}>{bearbeitet ? `Buchung ${bearbeitet.nr} ändern` : 'Neue Buchung'}</h2>
+        <h2 id={`${id}-titel`}>{bearbeitet ? (gesperrt ? `Buchung ${bearbeitet.nr}` : `Buchung ${bearbeitet.nr} ändern`) : 'Neue Buchung'}</h2>
         <span className="erfassen__nr">Nr. {bearbeitet?.nr ?? naechsteNr}</span>
       </header>
 
+      {gesperrt && (
+        <p className="erfassen__hinweis">
+          {istStorniert
+            ? 'Diese Buchung ist festgeschrieben und wurde bereits storniert.'
+            : istStorno
+              ? 'Dies ist eine Stornobuchung. Sie ist festgeschrieben.'
+              : 'Diese Buchung ist festgeschrieben. Ändern oder Löschen ist nicht mehr möglich; ein Fehler wird per Storno (Gegenbuchung mit heutigem Datum) korrigiert.'}
+        </p>
+      )}
+
+      <fieldset className="erfassen__felder" disabled={gesperrt}>
       <div className="umschalter umschalter--art" role="radiogroup" aria-label="Art">
         {(['ausgang', 'eingang'] as const).map((r) => (
           <label key={r} className={richtung === r ? 'ist-aktiv' : ''} data-art={r}>
@@ -150,17 +179,31 @@ export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLo
         </fieldset>
       </div>
 
+      </fieldset>
+
       {fehler && <p className="erfassen__fehler" role="alert">{fehler}</p>}
 
       <div className="erfassen__knoepfe">
-        <button type="submit" className="knopf knopf--haupt">{bearbeitet ? 'Änderung speichern' : `${artName} eintragen`}</button>
-        {bearbeitet ? (
+        {gesperrt && bearbeitet ? (
           <>
+            {!istStorniert && !istStorno && (
+              <button type="button" className="knopf knopf--haupt" disabled={laeuft} onClick={() => aktion(() => onStornieren(bearbeitet))}>
+                Buchung stornieren
+              </button>
+            )}
+            <button type="button" className="knopf" onClick={onAbbrechen}>Schließen</button>
+          </>
+        ) : bearbeitet ? (
+          <>
+            <button type="submit" className="knopf knopf--haupt" disabled={laeuft}>Änderung speichern</button>
             <button type="button" className="knopf" onClick={onAbbrechen}>Abbrechen</button>
-            <button type="button" className="knopf knopf--loeschen" onClick={() => setFehler(onLoeschen(bearbeitet))}>Löschen</button>
+            <button type="button" className="knopf knopf--loeschen" disabled={laeuft} onClick={() => aktion(() => onLoeschen(bearbeitet))}>Löschen</button>
           </>
         ) : (
-          <button type="button" className="knopf erfassen__schliessen" onClick={onAbbrechen}>Schließen</button>
+          <>
+            <button type="submit" className="knopf knopf--haupt" disabled={laeuft}>{`${artName} eintragen`}</button>
+            <button type="button" className="knopf erfassen__schliessen" onClick={onAbbrechen}>Schließen</button>
+          </>
         )}
       </div>
     </form>

@@ -21,7 +21,7 @@ function rundeKaufmaennisch(wert: number): number {
  * Zerlegt einen Bruttobetrag in Netto und enthaltene Umsatzsteuer.
  * Netto + MwSt ergibt immer exakt den Bruttobetrag.
  */
-export function zerlegeBrutto(brutto: Cent, satz: MwstSatz): { netto: Cent; mwst: Cent } {
+export function zerlegeBrutto(brutto: Cent, satz: number): { netto: Cent; mwst: Cent } {
   if (!Number.isInteger(brutto)) throw new Error('Bruttobetrag muss in ganzen Cent vorliegen')
   const mwst = rundeKaufmaennisch((brutto * satz) / (100 + satz))
   return { netto: brutto - mwst, mwst }
