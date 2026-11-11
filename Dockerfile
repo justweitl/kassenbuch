@@ -6,7 +6,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 make g+
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build && npm prune --omit=dev
+# Nur bauen, ohne Typprüfung: Die läuft bei der Entwicklung (npm run build / npm test).
+# Der native TypeScript-Compiler startet nicht auf jeder virtuellen CPU.
+RUN npx vite build && npm prune --omit=dev
 
 # --- Ausführen -------------------------------------------------------------
 FROM node:22-bookworm-slim
