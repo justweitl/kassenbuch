@@ -70,6 +70,37 @@ export function ersterNegativerTag(buchungen: readonly Buchung[], anfangsbestand
   return null
 }
 
+/** Laufender Bestand nach jeder Buchung, nach ID */
+function bestandJeBuchung(buchungen: readonly Buchung[], anfangsbestand: Cent): Map<string, { datum: string; bestand: Cent }> {
+  const ergebnis = new Map<string, { datum: string; bestand: Cent }>()
+  let bestand = anfangsbestand
+  for (const b of sortiere(buchungen)) {
+    bestand += vorzeichen(b)
+    ergebnis.set(b.id, { datum: b.datum, bestand })
+  }
+  return ergebnis
+}
+
+/**
+ * Prüft, ob eine Änderung (neue, geänderte oder gelöschte Buchung) den Kassenbestand ins Minus
+ * bringt oder ein bestehendes Minus vergrößert. Gibt das erste betroffene Datum zurück, sonst null.
+ *
+ * Bereits vorhandene negative Bestände (z. B. aus importierten Altdaten) blockieren damit keine
+ * Buchungen, die das Minus nicht verschlimmern, etwa Einnahmen.
+ */
+export function verursachtMinus(vorher: readonly Buchung[], nachher: readonly Buchung[], anfangsbestand: Cent = 0): string | null {
+  const alt = bestandJeBuchung(vorher, anfangsbestand)
+  const neuJe = bestandJeBuchung(nachher, anfangsbestand)
+  for (const b of sortiere(nachher)) {
+    const neu = neuJe.get(b.id)!
+    if (neu.bestand >= 0) continue
+    // Ohne Vergleichswert (neue Buchung) gilt der Bestand unmittelbar vor ihr als Maßstab
+    const vergleich = alt.get(b.id)?.bestand ?? neu.bestand - vorzeichen(b)
+    if (neu.bestand < vergleich) return b.datum
+  }
+  return null
+}
+
 export function naechsteNr(buchungen: readonly Buchung[]): number {
   return buchungen.reduce((max, b) => Math.max(max, b.nr), 0) + 1
 }

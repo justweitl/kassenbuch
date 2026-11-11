@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { MWST_SAETZE } from '../../src/domain/geld.ts'
-import { ersterNegativerTag, type Buchung } from '../../src/domain/kassenbuch.ts'
+import { ersterNegativerTag, verursachtMinus, type Buchung } from '../../src/domain/kassenbuch.ts'
 import { fehler, leseJson, type AppUmgebung } from '../app.ts'
 import type { Db } from '../db/index.ts'
 import { buchungen, kassenbuecher, protokoll } from '../db/schema.ts'
@@ -61,9 +61,16 @@ const aktiveBuchungen = (db: Db | Tx, buchId: number) =>
   db.select().from(buchungen).where(and(eq(buchungen.buchId, buchId), isNull(buchungen.geloeschtAm)))
     .orderBy(asc(buchungen.datum), asc(buchungen.nr)).all()
 
-/** Prüft, dass der Kassenbestand nach der Änderung an keinem Tag negativ ist. */
-function pruefeBestand(alle: { datum: string; nr: number; richtung: 'eingang' | 'ausgang'; betrag: number }[]) {
-  const tag = ersterNegativerTag(alle.map((b) => ({ ...b, id: '', beleg: '', beschreibung: '', kategorie: '', mwst: 0, festgeschrieben: false })))
+type BestandsZeile = { id?: number; datum: string; nr: number; richtung: 'eingang' | 'ausgang'; betrag: number }
+const alsDomaene = (alle: BestandsZeile[]) =>
+  alle.map((b) => ({ ...b, id: String(b.id ?? 'neu'), beleg: '', beschreibung: '', kategorie: '', mwst: 0, festgeschrieben: false }))
+
+/**
+ * Prüft, dass die Änderung den Kassenbestand nicht ins Minus bringt und ein bestehendes Minus
+ * (z. B. aus importierten Altdaten) nicht vergrößert.
+ */
+function pruefeBestand(vorher: BestandsZeile[], nachher: BestandsZeile[]) {
+  const tag = verursachtMinus(alsDomaene(vorher), alsDomaene(nachher))
   if (tag) fehler(409, `Damit wäre der Kassenbestand am ${datumLesbar(tag)} negativ. Ein Kassenbestand kann nicht unter 0 € fallen.`)
 }
 
@@ -151,7 +158,8 @@ export function buecherRouten() {
       pruefeNichtInZukunft(daten.datum)
       pruefeDatumOffen(buch, daten.datum, 'Buchung nicht möglich')
       const nr = naechsteNr(tx, buch.id)
-      pruefeBestand([...aktiveBuchungen(tx, buch.id), { ...daten, nr }])
+      const vorher = aktiveBuchungen(tx, buch.id)
+      pruefeBestand(vorher, [...vorher, { ...daten, nr }])
       const zeile = tx.insert(buchungen).values({ ...werte(daten), buchId: buch.id, nr, erstelltVon: benutzer.id }).returning().get()
       tx.insert(protokoll).values({ buchId: buch.id, buchungId: zeile.id, benutzerId: benutzer.id, aktion: 'angelegt', nachher: json(zeile) }).run()
       return alsBuchung(zeile)
@@ -169,7 +177,8 @@ export function buecherRouten() {
       pruefeDatumOffen(buch, daten.datum, 'Änderung nicht möglich')
       pruefeNichtInZukunft(daten.datum)
       if (alt.stornoVon !== null) fehler(409, 'Stornobuchungen können nicht geändert werden.')
-      pruefeBestand(aktiveBuchungen(tx, buch.id).map((b) => (b.id === alt.id ? { ...b, ...daten } : b)))
+      const vorher = aktiveBuchungen(tx, buch.id)
+      pruefeBestand(vorher, vorher.map((b) => (b.id === alt.id ? { ...b, ...daten } : b)))
       const neu = tx.update(buchungen).set({ ...werte(daten), geaendertAm: new Date().toISOString() })
         .where(eq(buchungen.id, alt.id)).returning().get()
       tx.insert(protokoll).values({ buchId: buch.id, buchungId: alt.id, benutzerId: benutzer.id, aktion: 'geaendert', vorher: json(alt), nachher: json(neu) }).run()
@@ -188,7 +197,8 @@ export function buecherRouten() {
       if (tx.select().from(buchungen).where(and(eq(buchungen.stornoVon, alt.id), isNull(buchungen.geloeschtAm))).get()) {
         fehler(409, 'Diese Buchung wurde storniert und kann nicht gelöscht werden.')
       }
-      pruefeBestand(aktiveBuchungen(tx, buch.id).filter((b) => b.id !== alt.id))
+      const vorher = aktiveBuchungen(tx, buch.id)
+      pruefeBestand(vorher, vorher.filter((b) => b.id !== alt.id))
       tx.update(buchungen).set({ geloeschtAm: new Date().toISOString() }).where(eq(buchungen.id, alt.id)).run()
       tx.insert(protokoll).values({ buchId: buch.id, buchungId: alt.id, benutzerId: benutzer.id, aktion: 'geloescht', vorher: json(alt) }).run()
     })
@@ -209,7 +219,8 @@ export function buecherRouten() {
       pruefeDatumOffen(buch, datum, 'Storno nicht möglich')
       const nr = naechsteNr(tx, buch.id)
       const gegen = { datum, nr, richtung: alt.richtung === 'eingang' ? 'ausgang' as const : 'eingang' as const, betrag: alt.betrag }
-      pruefeBestand([...aktiveBuchungen(tx, buch.id), gegen])
+      const vorher = aktiveBuchungen(tx, buch.id)
+      pruefeBestand(vorher, [...vorher, gegen])
       const zeile = tx.insert(buchungen).values({
         ...gegen,
         buchId: buch.id,

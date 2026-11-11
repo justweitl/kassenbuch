@@ -226,6 +226,13 @@ function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, on
           </p>
         )}
 
+        {seite.zeilen.some((z) => z.bestand < 0) && (
+          <p className="meldung meldung--warnung" role="status">
+            Der Kassenbestand ist in diesem Monat zeitweise negativ ({tagMonat(seite.zeilen.find((z) => z.bestand < 0)!.datum)}).
+            Das stammt aus festgeschriebenen oder importierten Buchungen. Neue Ausgaben, die das Minus vergrößern, sind gesperrt.
+          </p>
+        )}
+
         <section className="bericht" aria-label={`Kassenbericht ${monatsTitel(monat)}`}>
           <div className="bericht__posten">
             <span>Anfangsbestand {tagMonat(`${monat}-01`)}</span>
@@ -305,7 +312,7 @@ function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, on
                     </span>
                     <span className="j-ein r">{z.richtung === 'eingang' ? formatiereEuro(z.betrag) : ''}</span>
                     <span className="j-aus r">{z.richtung === 'ausgang' ? formatiereEuro(z.betrag) : ''}</span>
-                    <span className="j-bestand r">
+                    <span className={`j-bestand r${z.bestand < 0 ? ' ist-negativ' : ''}`}>
                       {formatiereEuro(z.bestand)}
                       {z.festgeschrieben && <SchlossIcon />}
                     </span>

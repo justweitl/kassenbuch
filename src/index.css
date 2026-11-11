@@ -657,3 +657,6 @@ ul { list-style: none; }
   vertical-align: 0.1em;
 }
 .marke--storno { background: #fbeceb; color: var(--rot); }
+
+.meldung--warnung { background: #fbeceb; color: var(--rot); font-weight: 500; }
+.j-bestand.ist-negativ { color: var(--rot); font-weight: 650; }

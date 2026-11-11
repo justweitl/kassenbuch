@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ersterNegativerTag, monatsseite, naechsteNr, steuerUebersicht, type Buchung } from './kassenbuch.ts'
+import { ersterNegativerTag, monatsseite, naechsteNr, steuerUebersicht, verursachtMinus, type Buchung } from './kassenbuch.ts'
 
 let n = 0
 const b = (datum: string, richtung: Buchung['richtung'], betrag: number): Buchung => ({
@@ -47,4 +47,30 @@ it('Storno einer Ausgabe mindert die Vorsteuer statt Umsatzsteuer zu erzeugen', 
   const u = steuerUebersicht(s.zeilen)
   expect(u.vorsteuer).toBe(0)
   expect(u.umsatzsteuer).toBe(1597)
+})
+
+describe('verursachtMinus', () => {
+  const basis = [b('2026-11-01', 'eingang', 1000)]
+
+  it('lehnt Ausgaben ab, die ins Minus führen', () => {
+    expect(verursachtMinus(basis, [...basis, b('2026-11-02', 'ausgang', 1500)])).toBe('2026-11-02')
+    expect(verursachtMinus(basis, [...basis, b('2026-11-02', 'ausgang', 500)])).toBeNull()
+  })
+
+  it('erkennt rückdatierte Ausgaben, die spätere Bestände ins Minus drücken', () => {
+    const mit = [...basis, b('2026-11-05', 'ausgang', 800)]
+    expect(verursachtMinus(mit, [...mit, b('2026-11-03', 'ausgang', 300)])).toBe('2026-11-05')
+  })
+
+  it('erlaubt bei bestehendem Minus (Altdaten) Buchungen, die es nicht vergrößern', () => {
+    const altdaten = [...basis, b('2026-11-02', 'ausgang', 1500)]
+    expect(verursachtMinus(altdaten, [...altdaten, b('2026-11-03', 'eingang', 100)])).toBeNull()
+    expect(verursachtMinus(altdaten, [...altdaten, b('2026-11-03', 'ausgang', 100)])).toBe('2026-11-03')
+  })
+
+  it('erkennt das Löschen einer Einnahme, von der spätere Ausgaben abhängen', () => {
+    const e = b('2026-11-01', 'eingang', 1000)
+    const a = b('2026-11-02', 'ausgang', 500)
+    expect(verursachtMinus([e, a], [a])).toBe('2026-11-02')
+  })
 })

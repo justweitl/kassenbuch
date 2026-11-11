@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { erstelleApp } from './app.ts'
-import { oeffneDatenbank } from './db/index.ts'
+import { oeffneDatenbank, type Db } from './db/index.ts'
+import { buchungen } from './db/schema.ts'
 
 let app: ReturnType<typeof erstelleApp>
+let db: Db
 
 beforeEach(() => {
-  app = erstelleApp(oeffneDatenbank(':memory:'), { sichereCookies: false })
+  db = oeffneDatenbank(':memory:')
+  app = erstelleApp(db, { sichereCookies: false })
 })
 
 /** Kleiner Client, der das Sitzungs-Cookie mitführt */
@@ -110,6 +113,18 @@ describe('Buchungen', () => {
     const r = await c.post(pfad, buchung({ datum: '2026-01-09', richtung: 'ausgang', betrag: 500 }))
     expect(r.status).toBe(409)
     expect(r.daten.fehler).toMatch(/09\.01\.2026 negativ/)
+  })
+
+  it('blockiert bei negativen Altdaten keine Einnahmen, aber weitere Ausgaben', async () => {
+    const { c, buch } = await eingerichtet()
+    // Wie aus einem FGS-Import: Bestand in den Altdaten bereits negativ
+    db.insert(buchungen).values([
+      { buchId: buch.id, nr: 1, datum: '2026-01-05', beschreibung: 'Alt', mwstSatz: 0, richtung: 'eingang', betrag: 1000, erstelltVon: 1 },
+      { buchId: buch.id, nr: 2, datum: '2026-01-06', beschreibung: 'Alt', mwstSatz: 0, richtung: 'ausgang', betrag: 1500, erstelltVon: 1 },
+    ]).run()
+    const pfad = `/api/buecher/${buch.id}/buchungen`
+    expect((await c.post(pfad, buchung({ datum: '2026-01-07', betrag: 5500 }))).status).toBe(201)
+    expect((await c.post(pfad, buchung({ datum: '2026-01-07', richtung: 'ausgang', betrag: 6000 }))).status).toBe(409)
   })
 
   it('erlaubt Ändern und Löschen nur vor der Festschreibung, danach nur Storno', async () => {
