@@ -30,7 +30,12 @@ function client() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return { status: res.status, daten: (await res.json()) as any }
   }
+  async function text(pfad: string) {
+    const res = await app.request(pfad, { headers: cookie ? { cookie } : {} })
+    return { status: res.status, text: await res.text(), headers: res.headers }
+  }
   return {
+    text,
     get: (p: string) => anfrage('GET', p),
     post: (p: string, b: unknown = {}) => anfrage('POST', p, b),
     patch: (p: string, b: unknown) => anfrage('PATCH', p, b),
@@ -89,6 +94,55 @@ describe('Einrichtung und Anmeldung', () => {
     expect((await andere.get('/api/buecher')).daten).toEqual([])
     expect((await andere.get(`/api/buecher/${buch.id}`)).status).toBe(404)
     expect((await andere.post('/api/benutzer', { name: 'X', anmeldename: 'xyz', passwort: 'irgendwas-langes' })).status).toBe(403)
+  })
+})
+
+describe('Verwaltung', () => {
+  it('lässt Admins Passwörter zurücksetzen und Admin-Rechte vergeben', async () => {
+    const { c } = await eingerichtet()
+    const { daten: zweite } = await c.post('/api/benutzer', { name: 'Zweite', anmeldename: 'zw', passwort: 'erstes-passwort-1' })
+    const andere = client()
+    await andere.post('/api/anmelden', { anmeldename: 'zw', passwort: 'erstes-passwort-1' })
+
+    expect((await andere.post(`/api/benutzer/${zweite.id}/passwort`, { neu: 'selbst-gesetzt-12' })).status).toBe(403)
+    expect((await c.post(`/api/benutzer/${zweite.id}/passwort`, { neu: 'kurz' })).status).toBe(400)
+    expect((await c.post(`/api/benutzer/${zweite.id}/passwort`, { neu: 'neues-passwort-2' })).status).toBe(200)
+    // Alte Sitzung beendet, altes Passwort ungültig
+    expect((await andere.get('/api/ich')).status).toBe(401)
+    expect((await andere.post('/api/anmelden', { anmeldename: 'zw', passwort: 'erstes-passwort-1' })).status).toBe(401)
+    expect((await andere.post('/api/anmelden', { anmeldename: 'zw', passwort: 'neues-passwort-2' })).status).toBe(200)
+
+    expect((await c.patch(`/api/benutzer/${zweite.id}`, { istAdmin: true })).daten.istAdmin).toBe(true)
+    const { daten: ich } = await c.get('/api/ich')
+    expect((await c.patch(`/api/benutzer/${ich.id}`, { istAdmin: false })).status).toBe(409)
+  })
+
+  it('löscht ein Kassenbuch nur mit korrektem Namen', async () => {
+    const { c, buch } = await eingerichtet()
+    await c.post(`/api/buecher/${buch.id}/buchungen`, buchung())
+    expect((await c.post(`/api/buecher/${buch.id}/loeschen`, { name: 'falsch' })).status).toBe(400)
+    expect((await c.post(`/api/buecher/${buch.id}/loeschen`, { name: 'Hauptkasse' })).status).toBe(200)
+    expect((await c.get('/api/buecher')).daten).toEqual([])
+    expect((await c.get(`/api/buecher/${buch.id}`)).status).toBe(404)
+  })
+
+  it('exportiert CSV im deutschen Format und eine vollständige Sicherung', async () => {
+    const { c, buch } = await eingerichtet()
+    const pfad = `/api/buecher/${buch.id}/buchungen`
+    await c.post(pfad, buchung())
+    await c.post(pfad, buchung({ datum: '2026-02-03', richtung: 'ausgang', betrag: 2380, mwst: 19, beschreibung: '=HYPERLINK("x")', beleg: 'Q;1' }))
+
+    const csv = await c.text(`/api/buecher/${buch.id}/export.csv?von=2026-02-01&bis=2026-02-28`)
+    expect(csv.headers.get('content-disposition')).toContain('Kassenbuch_Hauptkasse_2026-02-01_bis_2026-02-28.csv')
+    const zeilen = csv.text.replace(/^\uFEFF/, '').trim().split('\r\n')
+    expect(zeilen[0]).toBe('Datum;Nr.;Beleg;Buchungstext;Kategorie;MwSt-Satz;Netto;MwSt;Einnahme;Ausgabe;Bestand;Festgeschrieben;Storno von Nr.;Storniert durch Nr.')
+    expect(zeilen).toHaveLength(2)
+    expect(zeilen[1]).toBe(`03.02.2026;2;"Q;1";"'=HYPERLINK(""x"")";Privateinlage;19 %;20,00;3,80;;23,80;76,20;nein;;`)
+
+    const json = JSON.parse((await c.text(`/api/buecher/${buch.id}/export.json`)).text)
+    expect(json).toMatchObject({ format: 'kassenbuch-sicherung', buch: { name: 'Hauptkasse' } })
+    expect(json.buchungen).toHaveLength(2)
+    expect(json.protokoll.length).toBeGreaterThan(2)
   })
 })
 

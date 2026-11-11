@@ -12,6 +12,8 @@ Ersetzt die bisher genutzte Desktop-Software „FGS Kassenbuch 7.5.3“ und kann
 - Buchungen bleiben änderbar, bis sie **festgeschrieben** werden; danach nur noch **Storno** (Gegenbuchung)
 - Gelöschte Buchungen behalten ihre Nummer; jede Änderung steht mit altem und neuem Wert im **Protokoll**
 - Import von FGS-Kassenbuch-Dateien (`.Cdb`) mit Vorschau und Hinweisen auf auffällige Altdaten
+- Verwaltung: Kassenbücher umbenennen, Firmendaten pflegen, als CSV (Excel/Steuerberater) oder vollständige
+  JSON-Sicherung exportieren, löschen; Benutzer anlegen, Passwörter zurücksetzen, Admin-Rechte vergeben
 
 ## Betrieb mit Docker
 

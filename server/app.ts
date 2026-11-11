@@ -192,6 +192,34 @@ export function erstelleApp(db: Db, optionen: AppOptionen) {
     return c.json(alsAntwort(neu), 201)
   })
 
+  /** Passwort eines Benutzers zurücksetzen (nur Admin). Beendet alle Sitzungen dieses Benutzers. */
+  app.post('/api/benutzer/:id/passwort', async (c) => {
+    if (!c.var.benutzer.istAdmin) fehler(403, 'Nur Administratoren dürfen Passwörter zurücksetzen.')
+    const { neu } = await leseJson(c.req.raw, z.object({
+      neu: z.string().min(MIN_PASSWORTLAENGE, `Das neue Passwort muss mindestens ${MIN_PASSWORTLAENGE} Zeichen lang sein.`).max(200),
+    }))
+    const ziel = db.select().from(benutzer).where(eq(benutzer.id, Number(c.req.param('id')))).get()
+    if (!ziel) fehler(404, 'Benutzer nicht gefunden.')
+    db.update(benutzer).set({ passwortHash: await hashePasswort(neu) }).where(eq(benutzer.id, ziel.id)).run()
+    db.delete(sitzungen).where(eq(sitzungen.benutzerId, ziel.id)).run()
+    if (ziel.id === c.var.benutzer.id) await starteSitzung(c, ziel.id)
+    return c.json({ ok: true })
+  })
+
+  /** Name oder Admin-Recht ändern (nur Admin). Das eigene Admin-Recht kann man sich nicht nehmen. */
+  app.patch('/api/benutzer/:id', async (c) => {
+    if (!c.var.benutzer.istAdmin) fehler(403, 'Nur Administratoren dürfen Benutzer verwalten.')
+    const daten = await leseJson(c.req.raw, z.object({
+      name: z.string().trim().min(1, 'Name fehlt.').max(100).optional(),
+      istAdmin: z.boolean().optional(),
+    }))
+    const id = Number(c.req.param('id'))
+    if (id === c.var.benutzer.id && daten.istAdmin === false) fehler(409, 'Du kannst dir das Admin-Recht nicht selbst entziehen.')
+    const neu = db.update(benutzer).set(daten).where(eq(benutzer.id, id)).returning().get()
+    if (!neu) fehler(404, 'Benutzer nicht gefunden.')
+    return c.json(alsAntwort(neu))
+  })
+
   app.route('/api/buecher', buecherRouten())
 
   app.onError((err, c) => {

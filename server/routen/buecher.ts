@@ -3,7 +3,8 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { MWST_SAETZE } from '../../src/domain/geld.ts'
-import { ersterNegativerTag, verursachtMinus, type Buchung } from '../../src/domain/kassenbuch.ts'
+import { zerlegeBrutto } from '../../src/domain/geld.ts'
+import { ersterNegativerTag, sortiere, verursachtMinus, type Buchung } from '../../src/domain/kassenbuch.ts'
 import { fehler, leseJson, type AppUmgebung } from '../app.ts'
 import type { Db } from '../db/index.ts'
 import { buchungen, kassenbuecher, protokoll } from '../db/schema.ts'
@@ -261,6 +262,78 @@ export function buecherRouten() {
     return c.json(buch)
   })
 
+  /**
+   * Kassenbuch löschen. Zur Bestätigung muss der Name des Kassenbuchs mitgeschickt werden.
+   * Achtung: Geschäftliche Kassenbücher sind 10 Jahre aufzubewahren; vorher exportieren.
+   */
+  r.post('/:id/loeschen', async (c) => {
+    const { name } = await leseJson(c.req.raw, z.object({ name: z.string() }))
+    const { db, benutzer } = c.var
+    db.transaction((tx) => {
+      const buch = ladeBuch(tx, benutzer.id, c.req.param('id'))
+      if (name.trim() !== buch.name) fehler(400, `Zur Bestätigung den Namen „${buch.name}“ genau so eingeben.`)
+      tx.delete(protokoll).where(eq(protokoll.buchId, buch.id)).run()
+      tx.delete(buchungen).where(eq(buchungen.buchId, buch.id)).run()
+      tx.delete(kassenbuecher).where(eq(kassenbuecher.id, buch.id)).run()
+      console.log(`Kassenbuch ${buch.id} („${buch.name}“) gelöscht von Benutzer ${benutzer.anmeldename}`)
+    })
+    return c.json({ ok: true })
+  })
+
+  /** CSV für Excel und Steuerberater (Semikolon, deutsches Zahlenformat). ?von=JJJJ-MM-TT&bis=JJJJ-MM-TT */
+  r.get('/:id/export.csv', (c) => {
+    const { db, benutzer } = c.var
+    const buch = ladeBuch(db, benutzer.id, c.req.param('id'))
+    const von = c.req.query('von') ?? '0000-00-00'
+    const bis = c.req.query('bis') ?? '9999-99-99'
+    const zeilen = aktiveBuchungen(db, buch.id)
+    const nrVon = new Map(zeilen.map((z) => [z.id, z.nr]))
+    const stornoDurch = new Map(zeilen.filter((z) => z.stornoVon !== null).map((z) => [z.stornoVon!, z.nr]))
+
+    const kopf = ['Datum', 'Nr.', 'Beleg', 'Buchungstext', 'Kategorie', 'MwSt-Satz', 'Netto', 'MwSt', 'Einnahme', 'Ausgabe', 'Bestand', 'Festgeschrieben', 'Storno von Nr.', 'Storniert durch Nr.']
+    const csv = [kopf.map(feld).join(';')]
+    let bestand = 0
+    for (const z of sortiere(zeilen.map((x) => ({ ...alsBuchung(x), roh: x })))) {
+      bestand += z.richtung === 'eingang' ? z.betrag : -z.betrag
+      if (z.datum < von || z.datum > bis) continue
+      const { netto, mwst } = zerlegeBrutto(z.betrag, z.mwst)
+      csv.push([
+        datumLesbar(z.datum), String(z.nr), z.beleg, z.beschreibung, z.kategorie, `${z.mwst} %`,
+        euro(netto), euro(mwst), z.richtung === 'eingang' ? euro(z.betrag) : '', z.richtung === 'ausgang' ? euro(z.betrag) : '',
+        euro(bestand), z.festgeschrieben ? 'ja' : 'nein',
+        z.roh.stornoVon !== null ? String(nrVon.get(z.roh.stornoVon) ?? '') : '', String(stornoDurch.get(z.roh.id) ?? ''),
+      ].map(feld).join(';'))
+    }
+    const dateiname = `Kassenbuch_${dateinamenTeil(buch.name)}_${von === '0000-00-00' ? 'alle' : `${von}_bis_${bis}`}.csv`
+    // BOM, damit Excel Umlaute richtig erkennt
+    return new Response(`\uFEFF${csv.join('\r\n')}\r\n`, {
+      headers: {
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition': `attachment; filename="${dateiname}"`,
+      },
+    })
+  })
+
+  /** Vollständige Sicherung eines Kassenbuchs inkl. gelöschter Buchungen und Protokoll */
+  r.get('/:id/export.json', (c) => {
+    const { db, benutzer } = c.var
+    const buch = ladeBuch(db, benutzer.id, c.req.param('id'))
+    const daten = {
+      format: 'kassenbuch-sicherung',
+      version: 1,
+      erstelltAm: new Date().toISOString(),
+      buch,
+      buchungen: db.select().from(buchungen).where(eq(buchungen.buchId, buch.id)).orderBy(asc(buchungen.nr)).all(),
+      protokoll: db.select().from(protokoll).where(eq(protokoll.buchId, buch.id)).orderBy(asc(protokoll.id)).all(),
+    }
+    return new Response(JSON.stringify(daten, null, 2), {
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'content-disposition': `attachment; filename="Kassenbuch_${dateinamenTeil(buch.name)}_Sicherung_${heuteIso()}.json"`,
+      },
+    })
+  })
+
   r.get('/:id/protokoll', (c) => {
     const { db, benutzer } = c.var
     const buch = ladeBuch(db, benutzer.id, c.req.param('id'))
@@ -353,4 +426,14 @@ function werte(d: BuchungEingabe) {
     richtung: d.richtung,
     betrag: d.betrag,
   }
+}
+
+const euro = (cent: number) => (cent / 100).toFixed(2).replace('.', ',')
+const dateinamenTeil = (name: string) => name.replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 60) || 'Kassenbuch'
+
+/** CSV-Feld: in Anführungszeichen wenn nötig; Formel-Einschleusung in Excel verhindern */
+function feld(wert: string) {
+  let w = wert
+  if (/^[=+\-@\t\r]/.test(w) && !/^-?\d+(,\d+)?$/.test(w)) w = `'${w}`
+  return /[;"\r\n]/.test(w) ? `"${w.replace(/"/g, '""')}"` : w
 }

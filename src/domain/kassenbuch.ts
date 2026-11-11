@@ -33,7 +33,7 @@ export interface Zeile extends Buchung {
 const vorzeichen = (b: Pick<Buchung, 'richtung' | 'betrag'>): Cent =>
   b.richtung === 'eingang' ? b.betrag : -b.betrag
 
-export function sortiere(buchungen: readonly Buchung[]): Buchung[] {
+export function sortiere<T extends Pick<Buchung, 'datum' | 'nr'>>(buchungen: readonly T[]): T[] {
   return [...buchungen].sort((a, b) => a.datum.localeCompare(b.datum) || a.nr - b.nr)
 }
 

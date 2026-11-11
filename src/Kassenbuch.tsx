@@ -5,6 +5,7 @@ import { formatiereEuro } from './domain/geld.ts'
 import { monatsseite, naechsteNr, steuerUebersicht, type Buchung } from './domain/kassenbuch.ts'
 import { datumLang, heuteIso, monatsTitel, tagMonat, verschiebeMonat } from './datum.ts'
 import { Erfassen, type Entwurf } from './Erfassen.tsx'
+import { Verwaltung } from './Verwaltung.tsx'
 
 const NEUES_BUCH = '__neu'
 const MERKER = 'kassenbuch.aktiv'
@@ -34,6 +35,7 @@ export function Arbeitsbereich({ benutzer, onAbmelden }: Props) {
   const [buecher, setBuecher] = useState<Buch[] | null>(null)
   const [aktivId, setAktivId] = useState<number | null>(() => Number(localStorage.getItem(MERKER)) || null)
   const [ladeFehler, setLadeFehler] = useState<string | null>(null)
+  const [verwaltungOffen, setVerwaltungOffen] = useState(false)
 
   useEffect(() => {
     api.buecher().then(setBuecher, (e) => setLadeFehler(meldungAus(e)))
@@ -51,11 +53,23 @@ export function Arbeitsbereich({ benutzer, onAbmelden }: Props) {
     setAktivId(id)
   }
 
+  if (verwaltungOffen) {
+    return (
+      <Verwaltung
+        benutzer={benutzer}
+        buecher={buecher}
+        onBuecherGeaendert={setBuecher}
+        onZurueck={() => setVerwaltungOffen(false)}
+      />
+    )
+  }
+
   if (buecher.length === 0) {
     return (
       <main className="anmeldung">
         <div className="anmeldung__karte">
           <BuchAnlegen onAngelegt={angelegt} />
+          <button type="button" className="knopf" onClick={() => setVerwaltungOffen(true)}>Verwaltung</button>
           <button type="button" className="knopf" onClick={onAbmelden}>Abmelden</button>
         </div>
       </main>
@@ -72,6 +86,7 @@ export function Arbeitsbereich({ benutzer, onAbmelden }: Props) {
       onWaehle={waehle}
       onAngelegt={angelegt}
       onAbmelden={onAbmelden}
+      onVerwaltung={() => setVerwaltungOffen(true)}
     />
   )
 }
@@ -83,9 +98,10 @@ interface AnsichtProps {
   onWaehle: (id: number) => void
   onAngelegt: (buch: Buch) => void
   onAbmelden: () => void
+  onVerwaltung: () => void
 }
 
-function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, onAbmelden }: AnsichtProps) {
+function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, onAbmelden, onVerwaltung }: AnsichtProps) {
   const [buch, setBuch] = useState<Buch | null>(null)
   const [buchungen, setBuchungen] = useState<Buchung[]>([])
   const [monat, setMonat] = useState(() => heuteIso().slice(0, 7))
@@ -193,6 +209,7 @@ function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, on
           <div className="kopf__buch">
             <span className="kopf__firma">
               {buch?.firma || benutzer.name}
+              <button type="button" className="text-knopf" onClick={onVerwaltung}>Verwaltung</button>
               <button type="button" className="text-knopf" onClick={onAbmelden}>Abmelden</button>
             </span>
             <label className="buchwahl">

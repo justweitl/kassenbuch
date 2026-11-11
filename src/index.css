@@ -660,3 +660,69 @@ ul { list-style: none; }
 
 .meldung--warnung { background: #fbeceb; color: var(--rot); font-weight: 500; }
 .j-bestand.ist-negativ { color: var(--rot); font-weight: 650; }
+
+/* Verwaltung ------------------------------------------------------------- */
+
+.verwaltung {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.5rem 3rem;
+}
+.verwaltung__kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
+.verwaltung__kopf h1 { font-family: var(--display); font-size: 1.6rem; font-weight: 700; }
+
+.abschnitt { margin-top: 2rem; display: grid; gap: 0.9rem; }
+.abschnitt > h2 { font-family: var(--display); font-size: 1.25rem; font-weight: 650; }
+
+.karte {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: var(--flaeche);
+}
+.karte h3 { font-family: var(--display); font-size: 1.1rem; font-weight: 650; }
+.karte h4 { font-size: 0.9rem; font-weight: 700; margin-bottom: 0.5rem; }
+.karte__formular { display: grid; gap: 0.9rem; }
+.karte__export, .karte__gefahr { padding-top: 1.1rem; border-top: 1px solid var(--linie); }
+
+.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.75rem; }
+
+.zeile-knoepfe { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
+a.knopf { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
+
+.feld--inline select {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--linie);
+  border-radius: var(--radius-klein);
+  background: var(--flaeche);
+}
+
+.knopf--haupt-klein { border: 0; background: var(--petrol); color: #fff; }
+.knopf--haupt-klein:hover:not(:disabled) { background: var(--petrol-tief); }
+.knopf--gefahr { border: 0; background: var(--rot); color: #fff; }
+
+.loeschen { display: grid; gap: 0.75rem; }
+.loeschen p { font-size: 0.9rem; }
+
+.leise { color: var(--leise); font-size: 0.9rem; }
+.erfolg {
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-klein);
+  background: var(--petrol-hauch);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.benutzerliste { display: grid; gap: 0.5rem; }
+.benutzer {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius);
+  background: var(--flaeche);
+}
+.benutzer__kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.benutzer__passwort { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
+.benutzer__passwort .feld { flex: 1 1 16rem; }

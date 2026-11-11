@@ -53,7 +53,18 @@ export const api = {
   abmelden: () => anfrage<unknown>('POST', '/abmelden'),
   ich: () => anfrage<Benutzer>('GET', '/ich'),
 
+  passwortAendern: (alt: string, neu: string) => anfrage<unknown>('POST', '/ich/passwort', { alt, neu }),
+  benutzerListe: () => anfrage<Benutzer[]>('GET', '/benutzer'),
+  benutzerAnlegen: (d: { name: string; anmeldename: string; passwort: string }) => anfrage<Benutzer>('POST', '/benutzer', d),
+  benutzerAendern: (id: number, d: { name?: string; istAdmin?: boolean }) => anfrage<Benutzer>('PATCH', `/benutzer/${id}`, d),
+  passwortZuruecksetzen: (id: number, neu: string) => anfrage<unknown>('POST', `/benutzer/${id}/passwort`, { neu }),
+
   buecher: () => anfrage<Kassenbuch[]>('GET', '/buecher'),
+  buchAendern: (id: number, d: Partial<Omit<Kassenbuch, 'id' | 'festgeschriebenBis'>>) => anfrage<Kassenbuch>('PATCH', `/buecher/${id}`, d),
+  buchLoeschen: (id: number, name: string) => anfrage<unknown>('POST', `/buecher/${id}/loeschen`, { name }),
+  exportCsvUrl: (id: number, von?: string, bis?: string) =>
+    `/api/buecher/${id}/export.csv${von && bis ? `?von=${von}&bis=${bis}` : ''}`,
+  exportJsonUrl: (id: number) => `/api/buecher/${id}/export.json`,
   buchAnlegen: (d: Partial<Kassenbuch> & { name: string }) => anfrage<Kassenbuch>('POST', '/buecher', d),
   buch: (id: number) => anfrage<{ buch: Kassenbuch; buchungen: Buchung[] }>('GET', `/buecher/${id}`),
   buchen: (buchId: number, d: BuchungEingabe) => anfrage<Buchung>('POST', `/buecher/${buchId}/buchungen`, d),
