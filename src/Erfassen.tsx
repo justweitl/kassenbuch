@@ -1,9 +1,9 @@
 import { useId, useState, type FormEvent } from 'react'
-import { MWST_SAETZE, parseEuro, type MwstSatz } from './domain/geld.ts'
+import { formatiereEuro, MWST_SAETZE, parseEuro, zerlegeBrutto, type MwstSatz } from './domain/geld.ts'
 import type { Buchung, Richtung } from './domain/kassenbuch.ts'
 import { heuteIso, verschiebeTag } from './datum.ts'
 
-export type Entwurf = Pick<Buchung, 'datum' | 'beschreibung' | 'kategorie' | 'mwst' | 'richtung' | 'betrag'>
+export type Entwurf = Pick<Buchung, 'datum' | 'beleg' | 'beschreibung' | 'kategorie' | 'mwst' | 'richtung' | 'betrag'>
 
 interface Props {
   bearbeitet: Buchung | null
@@ -31,6 +31,7 @@ export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLo
   const [richtung, setRichtung] = useState<Richtung>(bearbeitet?.richtung ?? 'ausgang')
   const [betrag, setBetrag] = useState(bearbeitet ? (bearbeitet.betrag / 100).toFixed(2).replace('.', ',') : '')
   const [beschreibung, setBeschreibung] = useState(bearbeitet?.beschreibung ?? '')
+  const [beleg, setBeleg] = useState(bearbeitet?.beleg ?? '')
   const [kategorie, setKategorie] = useState(bearbeitet?.kategorie ?? '')
   const [datum, setDatum] = useState(bearbeitet?.datum ?? heuteIso())
   const [mwst, setMwst] = useState<MwstSatz>(bearbeitet?.mwst ?? 19)
@@ -41,17 +42,23 @@ export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLo
   const gestern = verschiebeTag(heute, -1)
   const schnellKategorien = kategorien.slice(0, 6)
   const artName = richtung === 'ausgang' ? 'Ausgabe' : 'Einnahme'
+  const cent = parseEuro(betrag)
+  const teile = cent ? zerlegeBrutto(cent, mwst) : null
+  const nettoHinweis = teile
+    ? `Netto ${formatiereEuro(teile.netto)} + ${mwst} % ${richtung === 'ausgang' ? 'Vorsteuer' : 'USt'} ${formatiereEuro(teile.mwst)}`
+    : 'Bruttobetrag laut Beleg'
 
   function absenden(e: FormEvent) {
     e.preventDefault()
     const cent = parseEuro(betrag)
     if (cent === null || cent === 0) return setFehler('Betrag fehlt. Tippe ein, wie viel Geld bewegt wurde, z. B. 12,50.')
-    if (!beschreibung.trim()) return setFehler('Beschreibung fehlt. Wofür war das Geld?')
-    const meldung = onSpeichern({ datum, beschreibung: beschreibung.trim(), kategorie: kategorie.trim(), mwst, richtung, betrag: cent })
+    if (!beschreibung.trim()) return setFehler('Buchungstext fehlt. Beschreibe kurz den Geschäftsvorfall.')
+    const meldung = onSpeichern({ datum, beleg: beleg.trim(), beschreibung: beschreibung.trim(), kategorie: kategorie.trim(), mwst, richtung, betrag: cent })
     setFehler(meldung)
     if (!meldung && !bearbeitet) {
       setBetrag('')
       setBeschreibung('')
+      setBeleg('')
     }
   }
 
@@ -83,6 +90,7 @@ export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLo
         />
         <span className="betrag__euro" aria-hidden="true">€</span>
       </label>
+      <p className="betrag__netto" aria-live="polite">{nettoHinweis}</p>
 
       {touch && (
         <div className="tastatur" aria-label="Ziffernblock">
@@ -94,10 +102,16 @@ export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLo
         </div>
       )}
 
-      <label className="feld">
-        <span>Wofür?</span>
-        <input value={beschreibung} onChange={(e) => setBeschreibung(e.target.value)} placeholder="z. B. Wochenmarkt" autoComplete="off" />
-      </label>
+      <div className="erfassen__paar">
+        <label className="feld">
+          <span>Buchungstext</span>
+          <input value={beschreibung} onChange={(e) => setBeschreibung(e.target.value)} placeholder="z. B. Druckerpapier" autoComplete="off" />
+        </label>
+        <label className="feld">
+          <span>Beleg-Nr.</span>
+          <input value={beleg} onChange={(e) => setBeleg(e.target.value)} placeholder="z. B. Q-104" autoComplete="off" />
+        </label>
+      </div>
 
       <fieldset className="feld">
         <legend>Kategorie</legend>

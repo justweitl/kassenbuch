@@ -7,6 +7,8 @@ export interface Buchung {
   /** ISO-Datum JJJJ-MM-TT */
   datum: string
   nr: number
+  /** Belegnummer (Quittung, Rechnung, Eigenbeleg) */
+  beleg: string
   beschreibung: string
   kategorie: string
   mwst: MwstSatz
@@ -17,6 +19,7 @@ export interface Buchung {
 }
 
 export interface Zeile extends Buchung {
+  netto: Cent
   mwstBetrag: Cent
   /** Kassenbestand nach dieser Buchung */
   bestand: Cent
@@ -42,7 +45,8 @@ export function monatsseite(buchungen: readonly Buchung[], monat: string, anfang
   let bestand = start
   const zeilen: Zeile[] = sortiere(buchungen.filter((b) => b.datum.startsWith(monat))).map((b) => {
     bestand += vorzeichen(b)
-    return { ...b, mwstBetrag: zerlegeBrutto(b.betrag, b.mwst).mwst, bestand }
+    const { netto, mwst } = zerlegeBrutto(b.betrag, b.mwst)
+    return { ...b, netto, mwstBetrag: mwst, bestand }
   })
   const summe = (r: Richtung) => zeilen.filter((z) => z.richtung === r).reduce((s, z) => s + z.betrag, 0)
   return { uebertrag: start, zeilen, eingaenge: summe('eingang'), ausgaenge: summe('ausgang'), endbestand: bestand }
@@ -63,4 +67,43 @@ export function ersterNegativerTag(buchungen: readonly Buchung[], anfangsbestand
 
 export function naechsteNr(buchungen: readonly Buchung[]): number {
   return buchungen.reduce((max, b) => Math.max(max, b.nr), 0) + 1
+}
+
+export interface SteuerPosten {
+  satz: MwstSatz
+  netto: Cent
+  mwst: Cent
+  brutto: Cent
+}
+
+export interface SteuerUebersicht {
+  einnahmen: SteuerPosten[]
+  ausgaben: SteuerPosten[]
+  /** Umsatzsteuer aus Einnahmen */
+  umsatzsteuer: Cent
+  /** Vorsteuer aus Ausgaben */
+  vorsteuer: Cent
+  /** Umsatzsteuer abzüglich Vorsteuer; negativ = Erstattung */
+  zahllast: Cent
+}
+
+/** Netto, MwSt und Brutto je Steuersatz, getrennt nach Einnahmen und Ausgaben. */
+export function steuerUebersicht(zeilen: readonly Zeile[]): SteuerUebersicht {
+  const gruppiere = (richtung: Richtung) => {
+    const posten = new Map<MwstSatz, SteuerPosten>()
+    for (const z of zeilen.filter((x) => x.richtung === richtung)) {
+      const p = posten.get(z.mwst) ?? { satz: z.mwst, netto: 0, mwst: 0, brutto: 0 }
+      p.netto += z.netto
+      p.mwst += z.mwstBetrag
+      p.brutto += z.betrag
+      posten.set(z.mwst, p)
+    }
+    return [...posten.values()].sort((a, b) => b.satz - a.satz)
+  }
+  const einnahmen = gruppiere('eingang')
+  const ausgaben = gruppiere('ausgang')
+  const summe = (p: SteuerPosten[]) => p.reduce((s, x) => s + x.mwst, 0)
+  const umsatzsteuer = summe(einnahmen)
+  const vorsteuer = summe(ausgaben)
+  return { einnahmen, ausgaben, umsatzsteuer, vorsteuer, zahllast: umsatzsteuer - vorsteuer }
 }

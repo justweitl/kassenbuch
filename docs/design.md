@@ -1,29 +1,44 @@
-# Design-Konzept (Version 2, modern)
+# Design-Konzept (Version 3, geschäftlich)
 
-Version 1 („Vordruck und Kugelschreiber“) war zu altbacken. Version 2 orientiert sich an aktuellen
-Finanz-Apps und übernimmt deren Stärken für ein Kassenbuch.
+Version 1 („Vordruck und Kugelschreiber“) war zu altbacken. Version 2 orientierte sich an aktuellen
+Finanz-Apps, war aber zu sehr auf den Privathaushalt zugeschnitten. Version 3 behält die moderne Optik
+und die schnelle Erfassung, richtet Inhalt und Aufbau aber auf **geschäftliche Bargeldbuchungen** aus.
+
+## Was sich für den geschäftlichen Einsatz geändert hat
+
+| Version 2 (privat) | Version 3 (geschäftlich) | Grund |
+|---|---|---|
+| Neueste Buchung oben, nach Tagen gruppiert | **Kassenjournal chronologisch aufsteigend**, Datum in jeder Zeile | So erwarten es Steuerberater und Betriebsprüfung; entspricht dem Ausdruck |
+| Treppenkurve als Blickfang | **Kassenbericht als Rechnung:** Anfangsbestand + Einnahmen − Ausgaben = Kassenbestand | Das ist der Kassenbericht im kaufmännischen Sinn; die Kurve wandert in die Auswertung |
+| „Sollten jetzt in der Kasse sein“ | „Kassenbestand 11.11.“ | Fachbegriff, Grundlage für den Kassensturz |
+| Keine Steuerangaben | **Umsatzsteuer − Vorsteuer = Zahllast** des Monats | Wie in der Auswertung der Altsoftware |
+| Kein Beleg | **Beleg-Nr.** bei jeder Buchung | GoBD: Keine Buchung ohne Beleg |
+| Nur Brutto | Netto- und Steueranteil werden beim Erfassen angezeigt | Kontrolle gegen den Beleg |
+| „Wofür?“ | „Buchungstext“ | Fachbegriff |
+| Private Kategorien | Geschäftliche Kategorien (Erlöse 19 %, Bürobedarf, Porto, Bewirtung, Geldtransit, Privateinlage …) | Später zuordenbar zu DATEV-Konten (SKR03/SKR04) |
+| Eine Betragsspalte | Am großen Bildschirm **getrennte Spalten Einnahme / Ausgabe**, am Tablet eine Spalte mit Vorzeichen | Klassische Kassenbuch-Darstellung, wo der Platz reicht |
 
 ## Was wir von Vergleichsprodukten übernehmen
 
 | Vorbild | Beobachtung | Umsetzung bei uns |
 |---|---|---|
 | Finny, Pocket Clear | Erfassen muss schneller gehen als der Einkauf selbst | Erfassung immer sichtbar (Tablet) bzw. ein Tipp entfernt (Handy), eigener Ziffernblock, Kategorie-Chips |
-| Copilot | Aufgeräumte Übersicht, Kategorien als ruhige Marken | Liste nach Tagen gruppiert, Kategorie als kleine Marke |
-| Spendee | Klare, ruhige Gestaltung, geteilte Kassen | Ein Buch pro Kasse, Umschalten oben links |
+| Copilot | Aufgeräumte Übersicht, ruhige Typografie | Viel Weißraum, Kategorie als Unterzeile |
+| Spendee | Mehrere Konten, schnell umschaltbar | Mehrere Kassen pro Person, Umschalten oben links |
 | sevDesk, Lexware Kassenbuch | GoBD: fortlaufende Nummer, Festschreibung | Nr. bei jeder Buchung, Schloss-Symbol und Trennlinie für Festgeschriebenes |
 
 ## Gegenstand
 
-- **Was:** Kassenbuch für die Familie, mehrere Bücher pro Person.
-- **Für wen:** Familienmitglieder, keine Buchhalter. Erfassen am Tablet und Handy, Auswertung am PC.
-- **Hauptaufgabe:** Eine Barbewegung in Sekunden eintragen und sehen, was in der Kasse sein muss.
+- **Was:** Kassenbuch für geschäftliche Bareinnahmen und -ausgaben; mehrere Kassen pro Person
+  (z. B. Hauptkasse, Ladenkasse). Genutzt von Familienmitgliedern mit eigenem Gewerbe.
+- **Für wen:** Selbstständige ohne Buchhaltungsausbildung; Ergebnis geht an Steuerberater/Finanzamt.
+- **Hauptaufgabe:** Einen Beleg in Sekunden erfassen und jederzeit den Kassenbestand für den Kassensturz kennen.
 
-## Das prägende Element: die Treppenkurve
+## Das prägende Element: der Kassenbericht als Rechnung
 
-Bargeld ändert sich nicht stetig, sondern in Sprüngen. Der Kassenbestand des Monats wird deshalb als
-**Treppenlinie** gezeigt: Jeder Tag mit Buchungen ist eine Stufe. Darüber steht in einem Satz, was
-jetzt in der Kasse sein sollte, also genau die Zahl, mit der man beim Kassensturz vergleicht.
-Alles andere bleibt ruhig.
+Oben steht der Monat als Gleichung: **Anfangsbestand + Einnahmen − Ausgaben = Kassenbestand**. Der
+Kassenbestand ist die eine große Zahl; die Rechenzeichen machen nachvollziehbar, wie sie entsteht.
+Darunter dieselbe Logik für die Steuer: **Umsatzsteuer − Vorsteuer = Zahllast**. Alles andere bleibt ruhig.
 
 ## Farben
 
@@ -50,30 +65,29 @@ Beide selbst gehostet, keine externen Requests.
 ## Layout
 
 ```
-Tablet quer / PC                                     Tablet hoch / Handy
-┌──────────────────────────────┬──────────────┐      ┌───────────────────┐
-│ Haushaltskasse ▾  ‹ Nov 2026 ›│ Neue Buchung │      │ Haushaltskasse ▾  │
-│                               │ [Ausg.|Einn.]│      │ ‹ November 2026 › │
-│ 217,85 €                      │       12,50 €│      │ 217,85 €          │
-│ sollten jetzt in der Kasse …  │ [1][2][3]    │      │ ▁▃▃▂▅ Kurve       │
-│ ▁▁▃▃▃▂▂▂▅▅ Treppenkurve       │ [4][5][6] …  │      │ Heute             │
-│ Übertrag  Einn.  Ausg.  Ende  │ Wofür? ____  │      │  Eisdiele  −11,20 │
-│ Heute               Bestand … │ (Chips)      │      │ …                 │
-│  Eisdiele          −11,20 €   │ Heute|Gestern│      │                   │
-│ Gestern                       │ 0 | 7 | 19 % │      │ [+ Buchung erfassen]│
-│  Bargeld          +100,00 €   │ [Ausgabe ein-│      └───────────────────┘
-│ ── 🔒 Festgeschrieben bis … ──│   tragen]    │      Erfassung als Blatt
-└──────────────────────────────┴──────────────┘      von unten
+Tablet quer / PC                                           Handy
+┌────────────────────────────────────────┬────────────┐    ┌──────────────────┐
+│ Studio Nordlicht                        │Neue Buchung│    │ Hauptkasse ▾     │
+│ Hauptkasse ▾   ‹ Nov 2026 ›  [Drucken]  │[Ausg.|Einn]│    │ ‹ November 2026 ›│
+│                [Festschreiben]          │    12,50 € │    │ Kassenbestand    │
+│ Anfangsb. + Einn. − Ausg. = 346,61 €    │ Netto … USt│    │ 346,61 €         │
+│ Umsatzsteuer − Vorsteuer = Zahllast     │ [Ziffern]  │    │ Anf. Einn. Ausg. │
+│ ┌──────────────────────────────────────┐│ Text  Beleg│    │ ┌──────────────┐ │
+│ │Datum Nr/Beleg Text MwSt Betrag Bestand││ Kategorie  │    │ │03.11 Text −17│ │
+│ │Übertrag aus Vormonat          714,20 ││ Datum MwSt │    │ │Nr.4 Q-102 697│ │
+│ │03.11. 4 Q-102 Briefmarken  0% −17,00 ││[Ausgabe    │    │ └──────────────┘ │
+│ │──── 🔒 Festgeschrieben bis 05.11. ───││ eintragen] │    │ [+ Buchung …]    │
+└────────────────────────────────────────┴────────────┘    └──────────────────┘
 ```
 
-- Neueste Buchungen oben, nach Tagen gruppiert, je Tag der Bestand am Tagesende.
+- Text linksbündig, Beträge rechtsbündig mit Tabellenziffern.
 - Mindestens 44 px hohe Bedienflächen.
 - Ziffernblock nur auf Touch-Geräten; am PC tippt man direkt.
 - Tippen auf eine nicht festgeschriebene Buchung öffnet sie zum Ändern.
 
 ## Grundsätze
 
-1. Eine laute Stelle: der Bestand mit der Treppenkurve. Der Rest ist ruhig.
-2. Keine Kachel-Dashboards; Monatszahlen stehen als schlichte Zeile unter der Kurve.
+1. Eine laute Stelle: der Kassenbestand am Ende der Rechnung. Der Rest ist ruhig.
+2. Keine Kachel-Dashboards; Zahlen stehen als Rechnung, nicht als Kacheln.
 3. Bewegung nur als Antwort auf Handlungen (Blatt öffnet sich, neue Buchung leuchtet kurz).
 4. Fehlermeldungen sagen, was zu tun ist.

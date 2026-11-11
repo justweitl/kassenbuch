@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { ersterNegativerTag, monatsseite, naechsteNr, type Buchung } from './kassenbuch.ts'
+import { ersterNegativerTag, monatsseite, naechsteNr, steuerUebersicht, type Buchung } from './kassenbuch.ts'
 
 let n = 0
 const b = (datum: string, richtung: Buchung['richtung'], betrag: number): Buchung => ({
-  id: String(++n), nr: n, datum, richtung, betrag, beschreibung: '', kategorie: '', mwst: 19, festgeschrieben: false,
+  id: String(++n), nr: n, beleg: '', datum, richtung, betrag, beschreibung: '', kategorie: '', mwst: 19, festgeschrieben: false,
 })
 
 const buchungen = [b('2026-10-30', 'eingang', 10000), b('2026-11-02', 'ausgang', 2500), b('2026-11-05', 'eingang', 1000)]
@@ -28,4 +28,14 @@ describe('ersterNegativerTag', () => {
 it('vergibt die nächste laufende Nummer', () => {
   expect(naechsteNr([])).toBe(1)
   expect(naechsteNr(buchungen)).toBe(Math.max(...buchungen.map((x) => x.nr)) + 1)
+})
+
+describe('steuerUebersicht', () => {
+  it('rechnet Umsatzsteuer, Vorsteuer und Zahllast wie der Ausdruck der Altsoftware', () => {
+    const s = monatsseite([b('2026-11-11', 'eingang', 21300), b('2026-11-11', 'ausgang', 500)], '2026-11')
+    const u = steuerUebersicht(s.zeilen)
+    expect(u.einnahmen).toEqual([{ satz: 19, netto: 17899, mwst: 3401, brutto: 21300 }])
+    expect(u.ausgaben).toEqual([{ satz: 19, netto: 420, mwst: 80, brutto: 500 }])
+    expect(u.zahllast).toBe(3321)
+  })
 })
