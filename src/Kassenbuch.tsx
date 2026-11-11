@@ -5,6 +5,7 @@ import { formatiereEuro } from './domain/geld.ts'
 import { monatsseite, naechsteNr, steuerUebersicht, type Buchung } from './domain/kassenbuch.ts'
 import { datumLang, heuteIso, monatsTitel, tagMonat, verschiebeMonat } from './datum.ts'
 import { Erfassen, type Entwurf } from './Erfassen.tsx'
+import { Rechnungen } from './rechnungen/Rechnungen.tsx'
 import { Verwaltung } from './Verwaltung.tsx'
 
 const NEUES_BUCH = '__neu'
@@ -36,6 +37,7 @@ export function Arbeitsbereich({ benutzer, onAbmelden }: Props) {
   const [aktivId, setAktivId] = useState<number | null>(() => Number(localStorage.getItem(MERKER)) || null)
   const [ladeFehler, setLadeFehler] = useState<string | null>(null)
   const [verwaltungOffen, setVerwaltungOffen] = useState(false)
+  const [rechnungenOffen, setRechnungenOffen] = useState(false)
 
   useEffect(() => {
     api.buecher().then(setBuecher, (e) => setLadeFehler(meldungAus(e)))
@@ -51,6 +53,10 @@ export function Arbeitsbereich({ benutzer, onAbmelden }: Props) {
   function waehle(id: number) {
     localStorage.setItem(MERKER, String(id))
     setAktivId(id)
+  }
+
+  if (rechnungenOffen) {
+    return <Rechnungen buecher={buecher} onZurueck={() => setRechnungenOffen(false)} />
   }
 
   if (verwaltungOffen) {
@@ -69,6 +75,7 @@ export function Arbeitsbereich({ benutzer, onAbmelden }: Props) {
       <main className="anmeldung">
         <div className="anmeldung__karte">
           <BuchAnlegen onAngelegt={angelegt} />
+          <button type="button" className="knopf" onClick={() => setRechnungenOffen(true)}>Rechnungen</button>
           <button type="button" className="knopf" onClick={() => setVerwaltungOffen(true)}>Verwaltung</button>
           <button type="button" className="knopf" onClick={onAbmelden}>Abmelden</button>
         </div>
@@ -87,6 +94,7 @@ export function Arbeitsbereich({ benutzer, onAbmelden }: Props) {
       onAngelegt={angelegt}
       onAbmelden={onAbmelden}
       onVerwaltung={() => setVerwaltungOffen(true)}
+      onRechnungen={() => setRechnungenOffen(true)}
     />
   )
 }
@@ -99,9 +107,10 @@ interface AnsichtProps {
   onAngelegt: (buch: Buch) => void
   onAbmelden: () => void
   onVerwaltung: () => void
+  onRechnungen: () => void
 }
 
-function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, onAbmelden, onVerwaltung }: AnsichtProps) {
+function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, onAbmelden, onVerwaltung, onRechnungen }: AnsichtProps) {
   const [buch, setBuch] = useState<Buch | null>(null)
   const [buchungen, setBuchungen] = useState<Buchung[]>([])
   const [monat, setMonat] = useState(() => heuteIso().slice(0, 7))
@@ -209,6 +218,7 @@ function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, on
           <div className="kopf__buch">
             <span className="kopf__firma">
               {buch?.firma || benutzer.name}
+              <button type="button" className="text-knopf" onClick={onRechnungen}>Rechnungen</button>
               <button type="button" className="text-knopf" onClick={onVerwaltung}>Verwaltung</button>
               <button type="button" className="text-knopf" onClick={onAbmelden}>Abmelden</button>
             </span>

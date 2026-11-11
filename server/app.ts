@@ -8,6 +8,7 @@ import { hashePasswort, hasheToken, MIN_PASSWORTLAENGE, neuesToken, pruefePasswo
 import type { Db } from './db/index.ts'
 import { benutzer, sitzungen } from './db/schema.ts'
 import { buecherRouten } from './routen/buecher.ts'
+import { rechnungsRouten } from './routen/rechnungen.ts'
 
 export interface AngemeldeterBenutzer {
   id: number
@@ -221,6 +222,7 @@ export function erstelleApp(db: Db, optionen: AppOptionen) {
   })
 
   app.route('/api/buecher', buecherRouten())
+  app.route('/api/rechnungen', rechnungsRouten())
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse()

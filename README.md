@@ -12,6 +12,9 @@ Ersetzt die bisher genutzte Desktop-Software „FGS Kassenbuch 7.5.3“ und kann
 - Buchungen bleiben änderbar, bis sie **festgeschrieben** werden; danach nur noch **Storno** (Gegenbuchung)
 - Gelöschte Buchungen behalten ihre Nummer; jede Änderung steht mit altem und neuem Wert im **Protokoll**
 - Import von FGS-Kassenbuch-Dateien (`.Cdb`) mit Vorschau und Hinweisen auf auffällige Altdaten
+- **Rechnungen** mit allen Pflichtangaben nach § 14 UStG: Entwürfe, fortlaufende Nummern, archiviertes PDF
+  (DIN 5008, Logo, Akzentfarbe), Stornorechnungen, Kleinunternehmer-Option; Produkt- und
+  Dienstleistungsvorlagen je Benutzer; Barzahlung wird je Steuersatz direkt ins Kassenbuch gebucht
 - Verwaltung: Kassenbücher umbenennen, Firmendaten pflegen, als CSV (Excel/Steuerberater) oder vollständige
   JSON-Sicherung exportieren, löschen; Benutzer anlegen, Passwörter zurücksetzen, Admin-Rechte vergeben
 
@@ -82,6 +85,9 @@ Serverstart automatisch angewendet.
 | `src/` | Oberfläche (React) |
 | `server/app.ts` | API: Einrichtung, Anmeldung, Benutzer |
 | `server/routen/buecher.ts` | API: Kassenbücher, Buchungen, Festschreiben, Storno, Protokoll, Import |
+| `server/routen/rechnungen.ts` | API: Rechnungen, Vorlagen, Absender/Gestaltung, Zahlung → Kassenbuch |
+| `server/rechnung-pdf.ts` | PDF-Erzeugung der Rechnungen (pdfkit) |
+| `src/domain/rechnung.ts` | Rechnungssummen je Steuersatz, Nummernformat |
 | `server/db/` | Datenbankschema (Drizzle) und Migrationen |
 | `server/import/` | Entschlüsselung und Import der FGS-`.Cdb`-Dateien |
 

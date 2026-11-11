@@ -12,7 +12,7 @@ import { FgsImportFehler, leseCdb } from '../import/fgs-cdb.ts'
 
 type BuchungZeile = typeof buchungen.$inferSelect
 type BuchZeile = typeof kassenbuecher.$inferSelect
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 const heuteIso = () => new Date().toLocaleDateString('sv-SE')
 const datumLesbar = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`
@@ -38,7 +38,7 @@ const buchungSchema = z.object({
   richtung: z.enum(['eingang', 'ausgang']),
   betrag: z.number().int('Betrag in ganzen Cent angeben.').positive('Betrag muss größer als 0 sein.').max(100_000_000_00),
 })
-type BuchungEingabe = z.infer<typeof buchungSchema>
+export type BuchungEingabe = z.infer<typeof buchungSchema>
 
 /** Darstellung für die Oberfläche (entspricht dem Typ Buchung im Frontend) */
 function alsBuchung(z: BuchungZeile, storniertDurch?: number): Buchung & { stornoVon: string | null; storniertDurch: string | null } {
@@ -95,16 +95,36 @@ const naechsteNr = (tx: Tx, buchId: number) =>
 
 const json = (wert: unknown) => JSON.stringify(wert)
 
+/** Lädt ein Kassenbuch des angemeldeten Benutzers oder antwortet mit 404. */
+export function ladeBuch(db: Db | Tx, benutzerId: number, id: string): BuchZeile {
+  const buch = db.select().from(kassenbuecher)
+    .where(and(eq(kassenbuecher.id, Number(id)), eq(kassenbuecher.benutzerId, benutzerId))).get()
+  if (!buch) fehler(404, 'Kassenbuch nicht gefunden.')
+  return buch
+}
+
+/**
+ * Legt mehrere Buchungen in einem Kassenbuch an (z. B. eine je Steuersatz aus einer bar bezahlten
+ * Rechnung). Prüft dieselben Regeln wie die Einzelerfassung. Muss innerhalb einer Transaktion laufen.
+ */
+export function legeBuchungenAn(tx: Tx, buch: BuchZeile, benutzerId: number, posten: BuchungEingabe[]): BuchungZeile[] {
+  for (const p of posten) {
+    pruefeNichtInZukunft(p.datum)
+    pruefeDatumOffen(buch, p.datum, 'Buchung nicht möglich')
+  }
+  const erste = naechsteNr(tx, buch.id)
+  const vorher = aktiveBuchungen(tx, buch.id)
+  pruefeBestand(vorher, [...vorher, ...posten.map((p, i) => ({ ...p, nr: erste + i, id: -1 - i }))])
+  return posten.map((p, i) => {
+    const zeile = tx.insert(buchungen).values({ ...werte(p), buchId: buch.id, nr: erste + i, erstelltVon: benutzerId }).returning().get()
+    tx.insert(protokoll).values({ buchId: buch.id, buchungId: zeile.id, benutzerId, aktion: 'angelegt', nachher: json(zeile) }).run()
+    return zeile
+  })
+}
+
+
 export function buecherRouten() {
   const r = new Hono<AppUmgebung>()
-
-  /** Lädt ein Kassenbuch des angemeldeten Benutzers oder antwortet mit 404. */
-  function ladeBuch(db: Db | Tx, benutzerId: number, id: string): BuchZeile {
-    const buch = db.select().from(kassenbuecher)
-      .where(and(eq(kassenbuecher.id, Number(id)), eq(kassenbuecher.benutzerId, benutzerId))).get()
-    if (!buch) fehler(404, 'Kassenbuch nicht gefunden.')
-    return buch
-  }
 
   function ladeBuchung(tx: Tx, buch: BuchZeile, id: string): BuchungZeile {
     const b = tx.select().from(buchungen)
@@ -156,13 +176,7 @@ export function buecherRouten() {
     const { db, benutzer } = c.var
     const neu = db.transaction((tx) => {
       const buch = ladeBuch(tx, benutzer.id, c.req.param('id'))
-      pruefeNichtInZukunft(daten.datum)
-      pruefeDatumOffen(buch, daten.datum, 'Buchung nicht möglich')
-      const nr = naechsteNr(tx, buch.id)
-      const vorher = aktiveBuchungen(tx, buch.id)
-      pruefeBestand(vorher, [...vorher, { ...daten, nr }])
-      const zeile = tx.insert(buchungen).values({ ...werte(daten), buchId: buch.id, nr, erstelltVon: benutzer.id }).returning().get()
-      tx.insert(protokoll).values({ buchId: buch.id, buchungId: zeile.id, benutzerId: benutzer.id, aktion: 'angelegt', nachher: json(zeile) }).run()
+      const [zeile] = legeBuchungenAn(tx, buch, benutzer.id, [daten])
       return alsBuchung(zeile)
     })
     return c.json(neu, 201)

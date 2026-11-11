@@ -1,4 +1,5 @@
 import type { Buchung } from './domain/kassenbuch.ts'
+import type { Position } from './domain/rechnung.ts'
 
 export interface Benutzer {
   id: number
@@ -18,6 +19,77 @@ export interface Kassenbuch {
   festgeschriebenBis: string | null
 }
 
+export interface Rechnungsprofil {
+  firma: string
+  inhaber: string
+  strasse: string
+  plz: string
+  ort: string
+  telefon: string
+  email: string
+  web: string
+  steuernummer: string
+  ustId: string
+  bank: string
+  iban: string
+  bic: string
+  kleinunternehmer: boolean
+  zahlungszielTage: number
+  nummernFormat: string
+  naechsteNummer: number
+  akzentfarbe: string
+  einleitung: string
+  schlusstext: string
+  hatLogo: boolean
+}
+
+export interface Vorlage {
+  id: number
+  bezeichnung: string
+  beschreibung: string
+  einheit: string
+  einzelpreis: number
+  mwstSatz: number
+}
+
+export interface Empfaenger {
+  empfName: string
+  empfZusatz: string
+  empfStrasse: string
+  empfPlz: string
+  empfOrt: string
+  empfLand: string
+  empfEmail: string
+  empfUstId: string
+}
+
+export interface Rechnung extends Empfaenger {
+  id: number
+  status: 'entwurf' | 'gestellt' | 'bezahlt' | 'storniert'
+  typ: 'rechnung' | 'storno'
+  nummer: string | null
+  stornoVon: number | null
+  datum: string
+  leistung: string
+  faelligAm: string
+  betreff: string
+  einleitung: string
+  schlusstext: string
+  positionen: Position[]
+  kleinunternehmer: boolean
+  summeNetto: number
+  summeSteuer: number
+  summeBrutto: number
+  gestelltAm: string | null
+  bezahltAm: string | null
+  zahlungsart: 'bar' | 'ueberweisung' | 'sonstige' | null
+  kassenbuchId: number | null
+  buchungIds: number[]
+  hatPdf: boolean
+}
+
+export type RechnungEingabe = Partial<Omit<Rechnung, 'id' | 'status' | 'typ' | 'nummer' | 'stornoVon' | 'summeNetto' | 'summeSteuer' | 'summeBrutto' | 'gestelltAm' | 'bezahltAm' | 'zahlungsart' | 'kassenbuchId' | 'buchungIds' | 'hatPdf'>>
+
 export type BuchungEingabe = Pick<Buchung, 'datum' | 'beleg' | 'beschreibung' | 'kategorie' | 'mwst' | 'richtung' | 'betrag'>
 
 export class ApiFehler extends Error {
@@ -29,7 +101,7 @@ export class ApiFehler extends Error {
 }
 
 async function anfrage<T>(methode: string, pfad: string, body?: unknown): Promise<T> {
-  const istDatei = body instanceof Blob
+  const istDatei = body instanceof Blob || body instanceof ArrayBuffer
   let res: Response
   try {
     res = await fetch(`/api${pfad}`, {
@@ -72,6 +144,29 @@ export const api = {
   loeschen: (buchId: number, id: string) => anfrage<unknown>('DELETE', `/buecher/${buchId}/buchungen/${id}`),
   stornieren: (buchId: number, id: string) => anfrage<Buchung>('POST', `/buecher/${buchId}/buchungen/${id}/storno`),
   festschreiben: (buchId: number, bis: string) => anfrage<Kassenbuch>('POST', `/buecher/${buchId}/festschreiben`, { bis }),
+
+  rechnungsprofil: () => anfrage<Rechnungsprofil>('GET', '/rechnungen/profil'),
+  rechnungsprofilSpeichern: (d: Partial<Rechnungsprofil>) => anfrage<Rechnungsprofil>('PUT', '/rechnungen/profil', d),
+  logoHochladen: (datei: Blob) => anfrage<unknown>('PUT', '/rechnungen/profil/logo', datei),
+  logoEntfernen: () => anfrage<unknown>('DELETE', '/rechnungen/profil/logo'),
+  logoUrl: () => `/api/rechnungen/profil/logo?t=${Date.now()}`,
+
+  vorlagen: () => anfrage<Vorlage[]>('GET', '/rechnungen/vorlagen'),
+  vorlageAnlegen: (d: Omit<Vorlage, 'id'>) => anfrage<Vorlage>('POST', '/rechnungen/vorlagen', d),
+  vorlageAendern: (id: number, d: Partial<Omit<Vorlage, 'id'>>) => anfrage<Vorlage>('PATCH', `/rechnungen/vorlagen/${id}`, d),
+  vorlageLoeschen: (id: number) => anfrage<unknown>('DELETE', `/rechnungen/vorlagen/${id}`),
+
+  empfaenger: () => anfrage<Empfaenger[]>('GET', '/rechnungen/empfaenger'),
+  rechnungen: () => anfrage<Rechnung[]>('GET', '/rechnungen'),
+  rechnung: (id: number) => anfrage<Rechnung>('GET', `/rechnungen/${id}`),
+  rechnungAnlegen: (d: RechnungEingabe = {}) => anfrage<Rechnung>('POST', '/rechnungen', d),
+  rechnungSpeichern: (id: number, d: RechnungEingabe) => anfrage<Rechnung>('PATCH', `/rechnungen/${id}`, d),
+  rechnungLoeschen: (id: number) => anfrage<unknown>('DELETE', `/rechnungen/${id}`),
+  rechnungStellen: (id: number) => anfrage<Rechnung>('POST', `/rechnungen/${id}/stellen`),
+  rechnungBezahlt: (id: number, d: { zahlungsart: 'bar' | 'ueberweisung' | 'sonstige'; datum: string; kassenbuchId?: number }) =>
+    anfrage<Rechnung>('POST', `/rechnungen/${id}/bezahlt`, d),
+  rechnungStornieren: (id: number) => anfrage<Rechnung>('POST', `/rechnungen/${id}/stornieren`),
+  rechnungPdfUrl: (id: number, download = false) => `/api/rechnungen/${id}/pdf${download ? '?download=1' : ''}`,
 
   importVorschau: (datei: Blob) =>
     anfrage<{ besitzer: { name1: string; name2: string } | null; anzahl: number; hinweise: string[] }>('POST', '/buecher/import?vorschau=1', datei),
