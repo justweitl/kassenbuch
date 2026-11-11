@@ -19,7 +19,7 @@ Ersetzt die bisher genutzte Desktop-Software „FGS Kassenbuch 7.5.3“ und kann
 docker compose up -d
 ```
 
-Danach im Browser `http://<rechner>:3000` öffnen. Beim ersten Aufruf wird das erste Benutzerkonto
+Danach im Browser `http://<rechner>:4000` öffnen. Beim ersten Aufruf wird das erste Benutzerkonto
 angelegt; es kann weitere Konten anlegen.
 
 - Die Datenbank liegt in `./daten/kassenbuch.sqlite`. **Diesen Ordner regelmäßig sichern.**
