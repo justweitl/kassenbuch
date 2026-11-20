@@ -22,6 +22,7 @@ aliases:
 |---|---|
 | `compose.yaml` | Kassenbuch + Caddy |
 | `Caddyfile` | HTTPS und Weiterleitung an das Kassenbuch |
+| `compose.proxy.yaml` | Variante ohne eigenes Caddy, für einen vorhandenen Reverse-Proxy |
 | `.env.beispiel` | Vorlage für Domain und Version, wird zu `.env` |
 | `sicherung.sh` | Sicherung im laufenden Betrieb |
 
@@ -256,16 +257,32 @@ Datenbank-Änderungen laufen beim Start automatisch.
 
 ## Variante: Es läuft schon ein Reverse-Proxy
 
-Wenn auf dem Server bereits Traefik, Nginx Proxy Manager o. Ä. läuft, den `caddy`-Dienst aus `compose.yaml` entfernen und beim Kassenbuch den Port nur lokal freigeben:
+Läuft auf dem Server bereits ein Caddy (oder Traefik, Nginx …), belegt dieser die Ports 80/443.
+Dann kein eigenes Caddy starten, sondern das vorhandene mitbenutzen.
 
-```yaml
-    ports:
-      - "127.0.0.1:4000:3000"
-```
-
-Im vorhandenen Proxy dann die Domain auf `http://127.0.0.1:4000` weiterleiten (bzw. auf den Container im gemeinsamen Docker-Netz). `KASSENBUCH_HTTPS: "1"` bleibt gesetzt, solange der Proxy HTTPS macht.
-
----
+1. Docker-Netz des vorhandenen Proxys herausfinden:
+   ```bash
+   docker inspect <proxy-container> --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}'
+   ```
+2. In der `.env` des Kassenbuchs ergänzen:
+   ```
+   COMPOSE_FILE=compose.proxy.yaml
+   PROXY_NETZ=<netzname>
+   ```
+3. Neu starten:
+   ```bash
+   docker compose down && docker compose up -d
+   ```
+4. In der Caddyfile des vorhandenen Proxys einen Block ergänzen (Containername = `<projektordner>-kassenbuch-1`):
+   ```
+   kb-aw.example.de {
+   	reverse_proxy kassenbuch-mama-kassenbuch-1:3000
+   }
+   ```
+5. Caddy neu laden:
+   ```bash
+   docker exec <proxy-container> caddy reload --config /etc/caddy/Caddyfile
+   ```
 
 ## Fehlersuche
 

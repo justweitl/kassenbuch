@@ -1,0 +1,31 @@
+# Variante für Server, auf denen schon ein Reverse-Proxy (z. B. Caddy) läuft.
+#
+# Das Kassenbuch öffnet keine Ports nach außen, sondern hängt sich in das Docker-Netz des
+# vorhandenen Proxys. Der Proxy leitet die Domain an den Container weiter, z. B. in der Caddyfile:
+#
+#   kb-aw.example.de {
+#       reverse_proxy <projektordner>-kassenbuch-1:3000
+#   }
+#
+# Aktivieren in der .env:
+#   COMPOSE_FILE=compose.proxy.yaml
+#   PROXY_NETZ=<Name des Docker-Netzes des vorhandenen Proxys>
+services:
+  kassenbuch:
+    image: ghcr.io/justweitl/kassenbuch:${KASSENBUCH_TAG:?KASSENBUCH_TAG in .env setzen, z. B. 1.0.0}
+    restart: unless-stopped
+    volumes:
+      - ./daten:/daten
+    environment:
+      # Anmelde-Cookies nur über HTTPS senden (der Proxy macht HTTPS)
+      KASSENBUCH_HTTPS: "1"
+    networks:
+      - proxy
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETZ:?PROXY_NETZ in .env setzen (Docker-Netz des vorhandenen Proxys)}
