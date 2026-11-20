@@ -1,0 +1,12 @@
+# Caddy holt und erneuert das HTTPS-Zertifikat automatisch.
+# Voraussetzung: Der DNS-Eintrag der Domain zeigt auf diesen Server, Ports 80 und 443 sind offen.
+{$KASSENBUCH_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	reverse_proxy kassenbuch:3000
+}

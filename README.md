@@ -97,3 +97,4 @@ Serverstart automatisch angewendet.
 - [Entscheidungen](docs/entscheidungen.md)
 - [Design-Konzept](docs/design.md)
 - [Server einrichten (Schritt für Schritt)](docs/server-einrichtung.md)
+- [Umzug auf den Produktivserver (HTTPS, Versionen, Sicherung)](docs/produktion.md)

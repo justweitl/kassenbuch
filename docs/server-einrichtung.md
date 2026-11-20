@@ -181,6 +181,9 @@ Zusätzlich lässt sich jedes Kassenbuch in der App unter **Verwaltung → Expor
 
 ## 8. Über das Internet erreichbar machen (später, z. B. Hetzner)
 
+> [!tip] Ausführliche Anleitung
+> Fertige Dateien (Caddy, Sicherung) und alle Schritte: [[produktion|Kassenbuch – Umzug auf den Produktivserver]] bzw. `docs/produktion.md`.
+
 1. Einen Reverse-Proxy mit HTTPS davorschalten, z. B. Caddy:
    ```
    kassenbuch.example.de {

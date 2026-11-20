@@ -25,3 +25,7 @@ dist-ssr
 
 # Lokale Datenbank
 daten/
+
+# Produktivbetrieb
+deploy/produktion/.env
+deploy/produktion/sicherungen/
