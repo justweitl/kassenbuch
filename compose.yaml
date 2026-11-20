@@ -1,0 +1,14 @@
+# Betrieb: docker compose pull && docker compose up -d
+# Das Image wird von GitHub Actions gebaut (siehe .github/workflows/image.yml).
+# Die Datenbank liegt im Ordner ./daten neben dieser Datei – diesen Ordner regelmäßig sichern.
+services:
+  kassenbuch:
+    image: ghcr.io/justweitl/kassenbuch:${KASSENBUCH_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "4000:3000"
+    volumes:
+      - ./daten:/daten
+    environment:
+      # Auf 1 setzen, sobald die Software per HTTPS erreichbar ist (z. B. hinter Caddy)
+      KASSENBUCH_HTTPS: "0"

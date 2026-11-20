@@ -1,0 +1,43 @@
+# Produktivbetrieb: Kassenbuch hinter Caddy mit automatischem HTTPS (Let's Encrypt)
+#
+#   cp .env.beispiel .env   # Domain und Version eintragen
+#   docker compose pull && docker compose up -d
+#
+# Erreichbar ist nur Caddy (Ports 80/443). Der Kassenbuch-Container ist von außen nicht erreichbar.
+services:
+  kassenbuch:
+    image: ghcr.io/justweitl/kassenbuch:${KASSENBUCH_TAG:?KASSENBUCH_TAG in .env setzen, z. B. 1.0.0}
+    restart: unless-stopped
+    volumes:
+      - ./daten:/daten
+    environment:
+      # Anmelde-Cookies nur über HTTPS senden
+      KASSENBUCH_HTTPS: "1"
+    expose:
+      - "3000"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - kassenbuch
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      KASSENBUCH_DOMAIN: ${KASSENBUCH_DOMAIN:?KASSENBUCH_DOMAIN in .env setzen}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_daten:/data
+      - caddy_konfig:/config
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+volumes:
+  caddy_daten:
+  caddy_konfig:
