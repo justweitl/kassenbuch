@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ersterNegativerTag, monatsseite, naechsteNr, steuerUebersicht, verursachtMinus, type Buchung } from './kassenbuch.ts'
+import { ersterNegativerTag, haeufigeBuchungstexte, monatsseite, naechsteNr, steuerUebersicht, verursachtMinus, type Buchung } from './kassenbuch.ts'
 
 let n = 0
 const b = (datum: string, richtung: Buchung['richtung'], betrag: number): Buchung => ({
@@ -72,5 +72,31 @@ describe('verursachtMinus', () => {
     const e = b('2026-11-01', 'eingang', 1000)
     const a = b('2026-11-02', 'ausgang', 500)
     expect(verursachtMinus([e, a], [a])).toBe('2026-11-02')
+  })
+})
+
+describe('haeufigeBuchungstexte', () => {
+  const mit = (datum: string, beschreibung: string, kategorie: string, ueber: Partial<Buchung> = {}): Buchung => ({ ...b(datum, 'ausgang', 100), beschreibung, kategorie, ...ueber })
+
+  it('liefert die häufigsten Texte mit den Angaben der letzten Buchung', () => {
+    const v = haeufigeBuchungstexte([
+      mit('2026-11-01', 'Porto', 'Porto', { mwst: 0 }),
+      mit('2026-11-02', 'Bürobedarf', 'Büro'),
+      mit('2026-11-03', 'porto ', 'Versand', { mwst: 0 }),
+      mit('2026-11-04', 'Tageseinnahme', 'Erlöse 19 %', { richtung: 'eingang' }),
+      mit('2026-11-05', 'Tageseinnahme', 'Erlöse 19 %', { richtung: 'eingang' }),
+      mit('2026-11-06', 'Tageseinnahme', 'Erlöse 19 %', { richtung: 'eingang' }),
+    ])
+    expect(v).toEqual([
+      { beschreibung: 'Tageseinnahme', kategorie: 'Erlöse 19 %', mwst: 19, richtung: 'eingang' },
+      { beschreibung: 'porto', kategorie: 'Versand', mwst: 0, richtung: 'ausgang' },
+      { beschreibung: 'Bürobedarf', kategorie: 'Büro', mwst: 19, richtung: 'ausgang' },
+    ])
+  })
+
+  it('zählt Stornos nicht und begrenzt auf sechs', () => {
+    const viele = Array.from({ length: 8 }, (_, i) => mit(`2026-11-0${i + 1}`, `Text ${i}`, ''))
+    expect(haeufigeBuchungstexte([...viele, mit('2026-11-09', 'Storno Nr. 1: Text 0', '', { stornoVon: '1' })])).toHaveLength(6)
+    expect(haeufigeBuchungstexte([mit('2026-11-09', 'Storno Nr. 1: X', '', { stornoVon: '1' })])).toEqual([])
   })
 })

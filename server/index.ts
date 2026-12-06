@@ -9,8 +9,25 @@ const datenbankPfad = process.env.KASSENBUCH_DB ?? './daten/kassenbuch.sqlite'
 const port = Number(process.env.PORT ?? 3000)
 const sichereCookies = process.env.KASSENBUCH_HTTPS === '1'
 
-mkdirSync(dirname(datenbankPfad), { recursive: true })
-const db = oeffneDatenbank(datenbankPfad)
+let db: ReturnType<typeof oeffneDatenbank>
+try {
+  mkdirSync(dirname(datenbankPfad), { recursive: true })
+  db = oeffneDatenbank(datenbankPfad)
+} catch (fehler) {
+  const ordner = dirname(datenbankPfad)
+  console.error(`
+Die Datenbank ${datenbankPfad} lässt sich nicht öffnen oder anlegen.
+${fehler instanceof Error ? fehler.message : String(fehler)}
+
+Die App läuft als Benutzer ${process.getuid?.() ?? '?'} und braucht Schreibrechte im Ordner ${ordner}.
+Im Docker-Betrieb auf dem Server im Projektordner ausführen:
+
+  mkdir -p daten && chown -R 1000:1000 daten && docker compose up -d
+
+Liegt der Ordner auf einem Netzlaufwerk (NFS, SMB), die Daten auf eine lokale Platte legen.
+`)
+  process.exit(1)
+}
 const app = erstelleApp(db, { sichereCookies })
 
 // Gebaute Oberfläche ausliefern; unbekannte Pfade fallen auf index.html zurück

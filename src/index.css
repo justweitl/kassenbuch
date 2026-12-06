@@ -994,3 +994,38 @@ label.knopf { display: inline-flex; align-items: center; }
 .position { align-items: start; }
 .position__summe { padding-top: 1.9rem; }
 .position__weg { align-self: end; }
+
+/* Häufig genutzte Buchungstexte: 2 Reihen à 3 */
+.vorschlaege {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin-top: -0.5rem;
+}
+.vorschlag {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.55rem;
+  line-height: 1.2;
+  border: 1px solid var(--linie);
+  border-left: 3px solid var(--linie);
+  border-radius: var(--radius-klein);
+  background: var(--flaeche);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+}
+.vorschlag__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+.vorschlag--eingang { border-left-color: var(--plus); }
+.vorschlag:hover { border-color: var(--leise); }
+.vorschlag.ist-aktiv { border-color: var(--petrol); background: var(--petrol-hauch); }

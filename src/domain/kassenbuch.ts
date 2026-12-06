@@ -151,3 +151,25 @@ export function steuerUebersicht(zeilen: readonly Zeile[]): SteuerUebersicht {
   const vorsteuer = summe(ausgaben)
   return { einnahmen, ausgaben, umsatzsteuer, vorsteuer, zahllast: umsatzsteuer - vorsteuer }
 }
+
+export type Vorschlag = Pick<Buchung, 'beschreibung' | 'kategorie' | 'mwst' | 'richtung'>
+
+/**
+ * Die häufigsten Buchungstexte als Vorschläge für die Erfassung, mit Kategorie, MwSt-Satz und Art
+ * der zuletzt so gebuchten Buchung. Bei gleicher Häufigkeit gewinnt der zuletzt genutzte Text.
+ * Stornobuchungen zählen nicht mit.
+ */
+export function haeufigeBuchungstexte(buchungen: readonly Buchung[], anzahl = 6): Vorschlag[] {
+  const gruppen = new Map<string, { anzahl: number; letzte: Buchung }>()
+  for (const b of sortiere(buchungen)) {
+    const text = b.beschreibung.trim()
+    if (!text || b.stornoVon) continue
+    const schluessel = text.toLocaleLowerCase('de-DE')
+    const g = gruppen.get(schluessel)
+    gruppen.set(schluessel, { anzahl: (g?.anzahl ?? 0) + 1, letzte: b })
+  }
+  return [...gruppen.values()]
+    .sort((a, b) => b.anzahl - a.anzahl || b.letzte.datum.localeCompare(a.letzte.datum) || b.letzte.nr - a.letzte.nr)
+    .slice(0, anzahl)
+    .map(({ letzte: { beschreibung, kategorie, mwst, richtung } }) => ({ beschreibung: beschreibung.trim(), kategorie, mwst, richtung }))
+}
