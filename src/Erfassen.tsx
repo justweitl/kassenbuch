@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { formatiereEuro, istMwstSatz, MWST_SAETZE, parseEuro, zerlegeBrutto, type MwstSatz } from './domain/geld.ts'
-import type { Buchung, Richtung } from './domain/kassenbuch.ts'
+import type { Buchung, Richtung, Vorschlag } from './domain/kassenbuch.ts'
 import { heuteIso, verschiebeTag } from './datum.ts'
 
 export type Entwurf = Pick<Buchung, 'datum' | 'beleg' | 'beschreibung' | 'kategorie' | 'mwst' | 'richtung' | 'betrag'>
@@ -9,6 +9,8 @@ interface Props {
   bearbeitet: Buchung | null
   naechsteNr: number
   kategorien: string[]
+  /** Häufig genutzte Buchungstexte zum schnellen Übernehmen */
+  vorschlaege: Vorschlag[]
   /** Gibt eine Fehlermeldung zurück, wenn nicht gespeichert werden konnte. */
   onSpeichern: (entwurf: Entwurf) => Promise<string | null>
   onLoeschen: (buchung: Buchung) => Promise<string | null>
@@ -27,7 +29,7 @@ function tippe(betrag: string, taste: string) {
   return betrag.length >= 9 ? betrag : betrag + taste
 }
 
-export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLoeschen, onStornieren, onAbbrechen }: Props) {
+export function Erfassen({ bearbeitet, naechsteNr, kategorien, vorschlaege, onSpeichern, onLoeschen, onStornieren, onAbbrechen }: Props) {
   const id = useId()
   const [richtung, setRichtung] = useState<Richtung>(bearbeitet?.richtung ?? 'ausgang')
   const [betrag, setBetrag] = useState(bearbeitet ? (bearbeitet.betrag / 100).toFixed(2).replace('.', ',') : '')
@@ -48,6 +50,15 @@ export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLo
   const nettoHinweis = teile
     ? `Netto ${formatiereEuro(teile.netto)} + ${mwst} % ${richtung === 'ausgang' ? 'Vorsteuer' : 'USt'} ${formatiereEuro(teile.mwst)}`
     : 'Bruttobetrag laut Beleg'
+
+  /** Vorschlag übernehmen: Text, Kategorie, Art und MwSt-Satz; der Betrag bleibt frei */
+  function vorschlagUebernehmen(v: Vorschlag) {
+    setBeschreibung(v.beschreibung)
+    setKategorie(v.kategorie)
+    setRichtung(v.richtung)
+    if (istMwstSatz(v.mwst)) setMwst(v.mwst)
+    setFehler(null)
+  }
 
   const [laeuft, setLaeuft] = useState(false)
   const gesperrt = bearbeitet?.festgeschrieben ?? false
@@ -141,6 +152,26 @@ export function Erfassen({ bearbeitet, naechsteNr, kategorien, onSpeichern, onLo
           <input value={beleg} onChange={(e) => setBeleg(e.target.value)} placeholder="z. B. Q-104" autoComplete="off" />
         </label>
       </div>
+
+      {!bearbeitet && vorschlaege.length > 0 && (
+        <div className="vorschlaege" role="group" aria-label="Häufig genutzte Buchungstexte">
+          {vorschlaege.map((v) => {
+            const aktiv = v.beschreibung === beschreibung.trim()
+            return (
+              <button
+                key={v.beschreibung}
+                type="button"
+                className={`vorschlag${aktiv ? ' ist-aktiv' : ''}${v.richtung === 'eingang' ? ' vorschlag--eingang' : ''}`}
+                aria-pressed={aktiv}
+                title={`${v.beschreibung} (${v.richtung === 'eingang' ? 'Einnahme' : 'Ausgabe'}${v.kategorie ? `, ${v.kategorie}` : ''}, ${v.mwst} %)`}
+                onClick={() => vorschlagUebernehmen(v)}
+              >
+                <span className="vorschlag__text">{v.beschreibung}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       <fieldset className="feld">
         <legend>Kategorie</legend>

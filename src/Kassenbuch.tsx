@@ -3,7 +3,7 @@ import { api, ApiFehler, type Benutzer, type Kassenbuch as Buch } from './api.ts
 import { Bereichswahl } from './Bereichswahl.tsx'
 import { BuchAnlegen } from './BuchAnlegen.tsx'
 import { formatiereEuro } from './domain/geld.ts'
-import { monatsseite, naechsteNr, steuerUebersicht, type Buchung } from './domain/kassenbuch.ts'
+import { haeufigeBuchungstexte, monatsseite, naechsteNr, steuerUebersicht, type Buchung } from './domain/kassenbuch.ts'
 import { datumLang, heuteIso, monatsTitel, tagMonat, verschiebeMonat } from './datum.ts'
 import { Erfassen, type Entwurf } from './Erfassen.tsx'
 import { Rechnungen } from './rechnungen/Rechnungen.tsx'
@@ -149,6 +149,7 @@ function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, on
   const seite = useMemo(() => monatsseite(buchungen, monat), [buchungen, monat])
   const steuer = useMemo(() => steuerUebersicht(seite.zeilen), [seite.zeilen])
   const kategorien = useMemo(() => kategorienNachHaeufigkeit(buchungen), [buchungen])
+  const vorschlaege = useMemo(() => haeufigeBuchungstexte(buchungen), [buchungen])
   const offene = buchungen.filter((b) => !b.festgeschrieben && b.datum <= heuteIso())
 
   function schliesseErfassung() {
@@ -359,6 +360,7 @@ function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, on
           bearbeitet={bearbeitet}
           naechsteNr={naechsteNr(buchungen)}
           kategorien={kategorien}
+          vorschlaege={vorschlaege}
           onSpeichern={speichere}
           onLoeschen={loesche}
           onStornieren={storniere}
