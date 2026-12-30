@@ -31,8 +31,14 @@ Liegt der Ordner auf einem Netzlaufwerk (NFS, SMB), die Daten auf eine lokale Pl
 const app = erstelleApp(db, { sichereCookies })
 
 // Gebaute Oberfläche ausliefern; unbekannte Pfade fallen auf index.html zurück
-app.use('/*', serveStatic({ root: './dist' }))
-app.get('*', serveStatic({ path: './dist/index.html' }))
+// Caching: Dateien unter /assets/ tragen einen Inhalts-Hash im Namen und ändern sich nie.
+// Alles andere (vor allem index.html) muss bei jedem Aufruf neu geprüft werden, sonst zeigen
+// Browser wie Safari nach einem Update weiter die alte Oberfläche.
+const cacheRegeln = (pfad: string, c: { header: (name: string, wert: string) => void }) => {
+  c.header('Cache-Control', pfad.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache')
+}
+app.use('/*', serveStatic({ root: './dist', onFound: cacheRegeln }))
+app.get('*', serveStatic({ path: './dist/index.html', onFound: cacheRegeln }))
 
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(`Kassenbuch läuft auf http://localhost:${info.port} (Datenbank: ${datenbankPfad})`)
