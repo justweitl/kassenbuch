@@ -5,6 +5,7 @@ import { BuchAnlegen } from './BuchAnlegen.tsx'
 import { formatiereEuro } from './domain/geld.ts'
 import { haeufigeBuchungstexte, monatsseite, naechsteNr, steuerUebersicht, type Buchung } from './domain/kassenbuch.ts'
 import { datumLang, heuteIso, monatsTitel, tagMonat, verschiebeMonat } from './datum.ts'
+import { Druckansicht } from './Druckansicht.tsx'
 import { Erfassen, type Entwurf } from './Erfassen.tsx'
 import { Rechnungen } from './rechnungen/Rechnungen.tsx'
 import { Verwaltung } from './Verwaltung.tsx'
@@ -367,6 +368,18 @@ function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, on
           onAbbrechen={schliesseErfassung}
         />
       </aside>
+
+      <Druckansicht
+        buch={buch}
+        benutzerName={benutzer.name}
+        monat={monat}
+        uebertrag={seite.uebertrag}
+        zeilen={seite.zeilen}
+        eingaenge={seite.eingaenge}
+        ausgaenge={seite.ausgaenge}
+        endbestand={seite.endbestand}
+        steuer={steuer}
+      />
 
       {dialog && (
         <div className="dialog" role="dialog" aria-modal="true" aria-label="Kassenbuch anlegen">
