@@ -76,6 +76,8 @@ export function erstelleApp(db: Db, optionen: AppOptionen) {
 
   app.use(secureHeaders())
   app.use('/api/*', async (c, next) => {
+    // Finanzdaten nie im Browser-Cache ablegen
+    c.header('Cache-Control', 'no-store')
     c.set('db', db)
     // POST nur als JSON oder Datei-Upload: Formulare fremder Seiten können diese Typen nicht
     // ohne CORS-Freigabe senden (Schutz gegen CSRF). PATCH/DELETE können Formulare gar nicht senden.
