@@ -378,7 +378,6 @@ function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, on
         eingaenge={seite.eingaenge}
         ausgaenge={seite.ausgaenge}
         endbestand={seite.endbestand}
-        steuer={steuer}
       />
 
       {dialog && (

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Kassenbuch } from './api.ts'
 import { formatiereEuro, type Cent } from './domain/geld.ts'
-import type { SteuerPosten, SteuerUebersicht, Zeile } from './domain/kassenbuch.ts'
+import type { Zeile } from './domain/kassenbuch.ts'
 import { datumLang, monatsTitel } from './datum.ts'
 
 interface Props {
@@ -14,7 +14,6 @@ interface Props {
   eingaenge: Cent
   ausgaenge: Cent
   endbestand: Cent
-  steuer: SteuerUebersicht
 }
 
 const letzterTag = (monat: string) => new Date(Number(monat.slice(0, 4)), Number(monat.slice(5, 7)), 0).toLocaleDateString('sv-SE')
@@ -22,13 +21,12 @@ const euroOderLeer = (cent: Cent) => (cent ? formatiereEuro(cent) : '')
 
 /**
  * Druckfassung der Monatsseite: kompakte A4-Tabelle (rund 45 Zeilen je Seite), Tabellenkopf auf
- * jeder Seite, danach Summen und Auswertung nach Steuersätzen. Nur im Druck sichtbar.
+ * jeder Seite, Monatssumme und Endbestand. Nur im Druck sichtbar.
  */
-export function Druckansicht({ buch, benutzerName, monat, uebertrag, zeilen, eingaenge, ausgaenge, endbestand, steuer }: Props) {
+export function Druckansicht({ buch, benutzerName, monat, uebertrag, zeilen, eingaenge, ausgaenge, endbestand }: Props) {
   const von = `${monat}-01`
   const bis = letzterTag(monat)
   const anschrift = [buch?.inhaber, buch?.strasse, [buch?.plz, buch?.ort].filter(Boolean).join(' ')].filter(Boolean)
-  const offen = zeilen.some((z) => !z.festgeschrieben)
   const gedruckt = useDruckzeitpunkt()
 
   return (
@@ -81,7 +79,7 @@ export function Druckansicht({ buch, benutzerName, monat, uebertrag, zeilen, ein
           {zeilen.map((z) => (
             <tr key={z.id} className={z.storniertDurch || z.stornoVon ? 'ist-storno' : undefined}>
               <td>{datumLang(z.datum)}</td>
-              <td className="r">{z.nr}{z.festgeschrieben ? '' : '*'}</td>
+              <td className="r">{z.nr}</td>
               <td>{z.beleg}</td>
               <td>{z.beschreibung}{z.storniertDurch ? ' (storniert)' : ''}</td>
               <td>{z.kategorie}</td>
@@ -107,26 +105,6 @@ export function Druckansicht({ buch, benutzerName, monat, uebertrag, zeilen, ein
           </tr>
         </tbody>
       </table>
-
-      <div className="druck__unten">
-        <table className="druck__auswertung">
-          <thead>
-            <tr><th>Auswertung</th><th className="r">Satz</th><th className="r">Netto</th><th className="r">MwSt</th><th className="r">Brutto</th></tr>
-          </thead>
-          <tbody>
-            <Steuerzeilen titel="Einnahmen" posten={steuer.einnahmen} />
-            <Steuerzeilen titel="Ausgaben" posten={steuer.ausgaben} />
-            <tr className="druck__summe">
-              <td colSpan={5}>
-                Umsatzsteuer {formatiereEuro(steuer.umsatzsteuer)} − Vorsteuer {formatiereEuro(steuer.vorsteuer)} ={' '}
-                {steuer.zahllast >= 0 ? 'Zahllast' : 'Erstattung'} {formatiereEuro(Math.abs(steuer.zahllast))}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      {offen && <p className="druck__hinweis">* Buchung noch nicht festgeschrieben.</p>}
     </section>
   )
 }
@@ -142,31 +120,4 @@ function useDruckzeitpunkt() {
     return () => window.removeEventListener('beforeprint', aktualisieren)
   }, [])
   return zeit
-}
-
-function Steuerzeilen({ titel, posten }: { titel: string; posten: SteuerPosten[] }) {
-  if (posten.length === 0) {
-    return <tr><td>{titel}</td><td colSpan={4} className="r">keine</td></tr>
-  }
-  const summe = posten.reduce((s, p) => ({ netto: s.netto + p.netto, mwst: s.mwst + p.mwst, brutto: s.brutto + p.brutto }), { netto: 0, mwst: 0, brutto: 0 })
-  return (
-    <>
-      {posten.map((p, i) => (
-        <tr key={p.satz}>
-          <td>{i === 0 ? titel : ''}</td>
-          <td className="r">{p.satz} %</td>
-          <td className="r">{formatiereEuro(p.netto)}</td>
-          <td className="r">{formatiereEuro(p.mwst)}</td>
-          <td className="r">{formatiereEuro(p.brutto)}</td>
-        </tr>
-      ))}
-      <tr className="druck__zwischensumme">
-        <td>{titel} gesamt</td>
-        <td />
-        <td className="r">{formatiereEuro(summe.netto)}</td>
-        <td className="r">{formatiereEuro(summe.mwst)}</td>
-        <td className="r">{formatiereEuro(summe.brutto)}</td>
-      </tr>
-    </>
-  )
 }
