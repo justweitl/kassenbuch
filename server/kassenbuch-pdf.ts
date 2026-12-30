@@ -64,7 +64,7 @@ const PAD = mm(1.2)
 
 /**
  * Kassenbuch eines Monats als PDF (A4 hoch): Tabelle mit rund 45 Buchungen je Seite,
- * Tabellenkopf auf jeder Seite, Summen, Auswertung nach Steuersätzen und Kassensturz-Felder.
+ * Tabellenkopf auf jeder Seite, Summen und Auswertung nach Steuersätzen.
  */
 export function erzeugeKassenbuchPdf(d: KassenbuchDruck, gedruckt: Date): Promise<Buffer> {
   const doc = new PDFDocument({
@@ -152,7 +152,7 @@ export function erzeugeKassenbuchPdf(d: KassenbuchDruck, gedruckt: Date): Promis
   zeile(['', '', '', `Endbestand ${datumDe(bis)}`, '', '', '', '', '', euro(d.endbestand)], { fett: true, zusammen: [3, 8] })
   doc.moveTo(RAND, y + 1.2).lineTo(RAND + INHALT_B, y + 1.2).lineWidth(0.5).strokeColor('#000').stroke()
 
-  // --- Auswertung und Kassensturz -----------------------------------------------
+  // --- Auswertung ----------------------------------------------------------------
   const auswertungZeilen = 2 + Math.max(1, d.steuer.einnahmen.length) + Math.max(1, d.steuer.ausgaben.length) + 3
   const blockH = mm(5) * auswertungZeilen + mm(10)
   y += mm(6)
@@ -188,18 +188,6 @@ export function erzeugeKassenbuchPdf(d: KassenbuchDruck, gedruckt: Date): Promis
   )
   y += mm(6)
   doc.rect(RAND, aStart, aB, y - aStart).lineWidth(0.5).strokeColor('#888').stroke()
-
-  // Kassensturz rechts neben der Auswertung
-  const kX = RAND + aB + mm(10)
-  const kB = INHALT_B - aB - mm(10)
-  doc.font('normal').fontSize(8).fillColor('#000')
-  doc.text('Kassenbestand gezählt am:', kX, aStart + mm(2), { width: kB })
-  doc.moveTo(kX + mm(38), aStart + mm(5)).lineTo(kX + kB, aStart + mm(5)).lineWidth(0.4).strokeColor('#000').stroke()
-  doc.text('Gezählter Betrag:', kX, aStart + mm(11), { width: kB })
-  doc.moveTo(kX + mm(26), aStart + mm(14)).lineTo(kX + kB - mm(4), aStart + mm(14)).stroke()
-  doc.text('€', kX + kB - mm(3), aStart + mm(11))
-  doc.moveTo(kX, aStart + mm(30)).lineTo(kX + kB, aStart + mm(30)).stroke()
-  doc.fillColor(LEISE).text('Unterschrift', kX, aStart + mm(31), { width: kB })
 
   if (d.zeilen.some((z) => !z.festgeschrieben)) {
     doc.font('normal').fontSize(7).fillColor(LEISE).text('* Buchung noch nicht festgeschrieben.', RAND, y + mm(3), { width: INHALT_B })
