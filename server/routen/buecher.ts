@@ -4,11 +4,12 @@ import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { MWST_SAETZE } from '../../src/domain/geld.ts'
 import { zerlegeBrutto } from '../../src/domain/geld.ts'
-import { ersterNegativerTag, sortiere, verursachtMinus, type Buchung } from '../../src/domain/kassenbuch.ts'
+import { ersterNegativerTag, monatsseite, sortiere, steuerUebersicht, verursachtMinus, type Buchung } from '../../src/domain/kassenbuch.ts'
 import { fehler, leseJson, type AppUmgebung } from '../app.ts'
 import type { Db } from '../db/index.ts'
 import { buchungen, kassenbuecher, protokoll } from '../db/schema.ts'
 import { FgsImportFehler, leseCdb } from '../import/fgs-cdb.ts'
+import { erzeugeKassenbuchPdf } from '../kassenbuch-pdf.ts'
 
 type BuchungZeile = typeof buchungen.$inferSelect
 type BuchZeile = typeof kassenbuecher.$inferSelect
@@ -292,6 +293,37 @@ export function buecherRouten() {
       console.log(`Kassenbuch ${buch.id} („${buch.name}“) gelöscht von Benutzer ${benutzer.anmeldename}`)
     })
     return c.json({ ok: true })
+  })
+
+  /** Druckfassung eines Monats als PDF. ?monat=JJJJ-MM (Vorgabe: aktueller Monat) */
+  r.get('/:id/druck.pdf', async (c) => {
+    const { db, benutzer } = c.var
+    const buch = ladeBuch(db, benutzer.id, c.req.param('id'))
+    const monat = c.req.query('monat') ?? heuteIso().slice(0, 7)
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monat)) fehler(400, 'Monat im Format JJJJ-MM angeben.')
+    const zeilen = aktiveBuchungen(db, buch.id)
+    const stornos = new Map(zeilen.filter((z) => z.stornoVon !== null).map((z) => [z.stornoVon!, z.id]))
+    const seite = monatsseite(zeilen.map((z) => alsBuchung(z, stornos.get(z.id))), monat)
+    const pdf = await erzeugeKassenbuchPdf({
+      firma: buch.firma || benutzer.name,
+      anschrift: [buch.inhaber, buch.strasse, [buch.plz, buch.ort].filter(Boolean).join(' ')].filter(Boolean),
+      kasse: buch.name,
+      monat,
+      uebertrag: seite.uebertrag,
+      zeilen: seite.zeilen,
+      eingaenge: seite.eingaenge,
+      ausgaenge: seite.ausgaenge,
+      endbestand: seite.endbestand,
+      steuer: steuerUebersicht(seite.zeilen),
+    }, new Date())
+    const art = c.req.query('download') ? 'attachment' : 'inline'
+    return new Response(new Uint8Array(pdf), {
+      headers: {
+        'content-type': 'application/pdf',
+        'content-disposition': `${art}; filename="Kassenbuch_${dateinamenTeil(buch.name)}_${monat}.pdf"`,
+        'cache-control': 'no-store',
+      },
+    })
   })
 
   /** CSV für Excel und Steuerberater (Semikolon, deutsches Zahlenformat). ?von=JJJJ-MM-TT&bis=JJJJ-MM-TT */
