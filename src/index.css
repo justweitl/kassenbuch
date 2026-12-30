@@ -592,7 +592,11 @@ ul { list-style: none; }
   .druck th, .druck td { padding: 0.7mm 1.4mm; text-align: left; vertical-align: top; line-height: 1.25; }
   .druck .r { text-align: right; white-space: nowrap; }
 
-  .druck__tabelle { table-layout: fixed; }
+  /* Spalten richten sich nach dem Inhalt; nur der Buchungstext darf umbrechen */
+  .druck__tabelle { table-layout: auto; }
+  .druck__tabelle th, .druck__tabelle td { white-space: nowrap; }
+  .druck__tabelle .breit { width: 100%; white-space: normal; }
+
   .druck__tabelle thead { display: table-header-group; }
   .druck__tabelle th {
     background: #e9eeec;
@@ -602,7 +606,6 @@ ul { list-style: none; }
     font-weight: 700;
   }
   .druck__tabelle td { border-bottom: 0.3pt solid #ccc; overflow-wrap: break-word; hyphens: auto; }
-  .druck__tabelle td:first-child { white-space: nowrap; }
   .druck__tabelle tr { break-inside: avoid; }
   .druck__tabelle tbody tr:nth-child(even) td { background: #f7f9f8; }
   .druck__uebertrag td { font-style: italic; }
