@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import PDFDocument from 'pdfkit'
 import type { Cent } from '../src/domain/geld.ts'
-import type { SteuerPosten, SteuerUebersicht, Zeile } from '../src/domain/kassenbuch.ts'
+import type { Zeile } from '../src/domain/kassenbuch.ts'
 
 export interface KassenbuchDruck {
   firma: string
@@ -16,7 +16,6 @@ export interface KassenbuchDruck {
   eingaenge: Cent
   ausgaenge: Cent
   endbestand: Cent
-  steuer: SteuerUebersicht
 }
 
 const require = createRequire(import.meta.url)
@@ -64,7 +63,7 @@ const PAD = mm(1.2)
 
 /**
  * Kassenbuch eines Monats als PDF (A4 hoch): Tabelle mit rund 45 Buchungen je Seite,
- * Tabellenkopf auf jeder Seite, Summen und Auswertung nach Steuersätzen.
+ * Tabellenkopf auf jeder Seite, Monatssumme und Endbestand.
  */
 export function erzeugeKassenbuchPdf(d: KassenbuchDruck, gedruckt: Date): Promise<Buffer> {
   const doc = new PDFDocument({
@@ -132,7 +131,7 @@ export function erzeugeKassenbuchPdf(d: KassenbuchDruck, gedruckt: Date): Promis
     const storno = Boolean(z.storniertDurch || z.stornoVon)
     zeile([
       datumDe(z.datum),
-      `${z.nr}${z.festgeschrieben ? '' : '*'}`,
+      String(z.nr),
       z.beleg,
       `${z.beschreibung}${z.storniertDurch ? ' (storniert)' : ''}`,
       z.kategorie,
@@ -151,47 +150,6 @@ export function erzeugeKassenbuchPdf(d: KassenbuchDruck, gedruckt: Date): Promis
   doc.moveTo(RAND, summeY).lineTo(RAND + INHALT_B, summeY).lineWidth(0.7).strokeColor('#000').stroke()
   zeile(['', '', '', `Endbestand ${datumDe(bis)}`, '', '', '', '', '', euro(d.endbestand)], { fett: true, zusammen: [3, 8] })
   doc.moveTo(RAND, y + 1.2).lineTo(RAND + INHALT_B, y + 1.2).lineWidth(0.5).strokeColor('#000').stroke()
-
-  // --- Auswertung ----------------------------------------------------------------
-  const auswertungZeilen = 2 + Math.max(1, d.steuer.einnahmen.length) + Math.max(1, d.steuer.ausgaben.length) + 3
-  const blockH = mm(5) * auswertungZeilen + mm(10)
-  y += mm(6)
-  if (y + blockH > UNTEN) {
-    doc.addPage()
-    y = RAND
-  }
-  const aB = mm(110)
-  const aSp = [mm(30), mm(14), mm(22), mm(20), mm(24)]
-  const aX = aSp.map((_, i) => RAND + aSp.slice(0, i).reduce((s, b) => s + b, 0))
-  const aStart = y
-  const aZeile = (werte: string[], o: { kopf?: boolean; fett?: boolean } = {}) => {
-    const h = mm(4.8)
-    if (o.kopf) doc.rect(RAND, y, aB, h).fill(GRAU)
-    doc.font(o.kopf || o.fett ? 'fett' : 'normal').fontSize(o.kopf ? 7.2 : SCHRIFTGROESSE).fillColor('#000')
-    werte.forEach((w, i) => w && doc.text(w, aX[i] + PAD, y + mm(1.2), { width: aSp[i] - 2 * PAD, align: i === 0 ? 'left' : 'right', lineBreak: false }))
-    y += h
-    if (o.kopf || o.fett) doc.moveTo(RAND, y).lineTo(RAND + aB, y).lineWidth(0.3).strokeColor('#888').stroke()
-  }
-  const steuerBlock = (titel: string, posten: SteuerPosten[]) => {
-    if (posten.length === 0) return aZeile([titel, '', '', '', 'keine'])
-    posten.forEach((p, i) => aZeile([i === 0 ? titel : '', `${p.satz} %`, euro(p.netto), euro(p.mwst), euro(p.brutto)]))
-    const s = posten.reduce((a, p) => ({ n: a.n + p.netto, m: a.m + p.mwst, b: a.b + p.brutto }), { n: 0, m: 0, b: 0 })
-    aZeile([`${titel} gesamt`, '', euro(s.n), euro(s.m), euro(s.b)], { fett: true })
-  }
-  aZeile(['Auswertung', 'Satz', 'Netto', 'MwSt', 'Brutto'], { kopf: true })
-  steuerBlock('Einnahmen', d.steuer.einnahmen)
-  steuerBlock('Ausgaben', d.steuer.ausgaben)
-  const st = d.steuer
-  doc.font('fett').fontSize(SCHRIFTGROESSE).text(
-    `Umsatzsteuer ${euro(st.umsatzsteuer)} − Vorsteuer ${euro(st.vorsteuer)} = ${st.zahllast >= 0 ? 'Zahllast' : 'Erstattung'} ${euro(Math.abs(st.zahllast))}`,
-    RAND + PAD, y + mm(1.4), { width: aB - 2 * PAD },
-  )
-  y += mm(6)
-  doc.rect(RAND, aStart, aB, y - aStart).lineWidth(0.5).strokeColor('#888').stroke()
-
-  if (d.zeilen.some((z) => !z.festgeschrieben)) {
-    doc.font('normal').fontSize(7).fillColor(LEISE).text('* Buchung noch nicht festgeschrieben.', RAND, y + mm(3), { width: INHALT_B })
-  }
 
   // --- Seitenzahlen ----------------------------------------------------------------
   const seiten = doc.bufferedPageRange()

@@ -4,7 +4,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { MWST_SAETZE } from '../../src/domain/geld.ts'
 import { zerlegeBrutto } from '../../src/domain/geld.ts'
-import { ersterNegativerTag, monatsseite, sortiere, steuerUebersicht, verursachtMinus, type Buchung } from '../../src/domain/kassenbuch.ts'
+import { ersterNegativerTag, monatsseite, sortiere, verursachtMinus, type Buchung } from '../../src/domain/kassenbuch.ts'
 import { fehler, leseJson, type AppUmgebung } from '../app.ts'
 import type { Db } from '../db/index.ts'
 import { buchungen, kassenbuecher, protokoll } from '../db/schema.ts'
@@ -314,7 +314,6 @@ export function buecherRouten() {
       eingaenge: seite.eingaenge,
       ausgaenge: seite.ausgaenge,
       endbestand: seite.endbestand,
-      steuer: steuerUebersicht(seite.zeilen),
     }, new Date())
     const art = c.req.query('download') ? 'attachment' : 'inline'
     return new Response(new Uint8Array(pdf), {
