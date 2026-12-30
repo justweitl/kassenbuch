@@ -44,24 +44,12 @@ export function Druckansicht({ buch, benutzerName, monat, uebertrag, zeilen, ein
       </header>
 
       <table className="druck__tabelle">
-        <colgroup>
-          <col style={{ width: '9.5%' }} />
-          <col style={{ width: '5%' }} />
-          <col style={{ width: '7%' }} />
-          <col />
-          <col style={{ width: '12.5%' }} />
-          <col style={{ width: '5%' }} />
-          <col style={{ width: '7.5%' }} />
-          <col style={{ width: '9.5%' }} />
-          <col style={{ width: '9.5%' }} />
-          <col style={{ width: '10.5%' }} />
-        </colgroup>
         <thead>
           <tr>
             <th>Datum</th>
             <th className="r">Nr.</th>
             <th>Beleg</th>
-            <th>Buchungstext</th>
+            <th className="breit">Buchungstext</th>
             <th>Kategorie</th>
             <th className="r">MwSt</th>
             <th className="r">MwSt €</th>
@@ -81,7 +69,7 @@ export function Druckansicht({ buch, benutzerName, monat, uebertrag, zeilen, ein
               <td>{datumLang(z.datum)}</td>
               <td className="r">{z.nr}</td>
               <td>{z.beleg}</td>
-              <td>{z.beschreibung}{z.storniertDurch ? ' (storniert)' : ''}</td>
+              <td className="breit">{z.beschreibung}{z.storniertDurch ? ' (storniert)' : ''}</td>
               <td>{z.kategorie}</td>
               <td className="r">{z.mwst} %</td>
               <td className="r">{euroOderLeer(z.mwstBetrag)}</td>

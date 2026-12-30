@@ -44,21 +44,24 @@ const letzterTag = (monat: string) => {
 }
 
 type Ausrichtung = 'left' | 'right'
-const SPALTEN: { titel: string; breite: number; ausrichtung: Ausrichtung }[] = [
-  { titel: 'Datum', breite: 17, ausrichtung: 'left' },
-  { titel: 'Nr.', breite: 8, ausrichtung: 'right' },
-  { titel: 'Beleg', breite: 15, ausrichtung: 'left' },
-  { titel: 'Buchungstext', breite: 0, ausrichtung: 'left' },
-  { titel: 'Kategorie', breite: 22, ausrichtung: 'left' },
-  { titel: 'MwSt', breite: 10.5, ausrichtung: 'right' },
-  { titel: 'MwSt €', breite: 14, ausrichtung: 'right' },
-  { titel: 'Einnahme', breite: 18, ausrichtung: 'right' },
-  { titel: 'Ausgabe', breite: 18, ausrichtung: 'right' },
-  { titel: 'Bestand', breite: 19, ausrichtung: 'right' },
+/**
+ * Spalten der Tabelle. Die Breite richtet sich nach dem längsten Inhalt der Spalte (höchstens
+ * „max“ Millimeter); der Buchungstext bekommt den restlichen Platz. So passen auch lange
+ * Buchungsnummern, und leere Spalten (z. B. ohne Belegnummern) nehmen kaum Platz weg.
+ */
+const SPALTEN: { titel: string; ausrichtung: Ausrichtung; max?: number; rest?: true }[] = [
+  { titel: 'Datum', ausrichtung: 'left' },
+  { titel: 'Nr.', ausrichtung: 'right' },
+  { titel: 'Beleg', ausrichtung: 'left', max: 26 },
+  { titel: 'Buchungstext', ausrichtung: 'left', rest: true },
+  { titel: 'Kategorie', ausrichtung: 'left', max: 32 },
+  { titel: 'MwSt', ausrichtung: 'right' },
+  { titel: 'MwSt €', ausrichtung: 'right' },
+  { titel: 'Einnahme', ausrichtung: 'right' },
+  { titel: 'Ausgabe', ausrichtung: 'right' },
+  { titel: 'Bestand', ausrichtung: 'right' },
 ]
-const FEST = SPALTEN.reduce((s, sp) => s + sp.breite, 0)
-const BREITEN = SPALTEN.map((sp) => (sp.breite ? mm(sp.breite) : INHALT_B - mm(FEST)))
-const XS = BREITEN.map((_, i) => RAND + BREITEN.slice(0, i).reduce((s, b) => s + b, 0))
+const TEXT_MIN = mm(45)
 const PAD = mm(1.2)
 
 /**
@@ -74,6 +77,41 @@ export function erzeugeKassenbuchPdf(d: KassenbuchDruck, gedruckt: Date): Promis
   })
   doc.registerFont('normal', SCHRIFT)
   doc.registerFont('fett', SCHRIFT_FETT)
+
+  // Zelleninhalte vorab, damit sich die Spaltenbreiten danach richten können
+  const buchungsZeilen = d.zeilen.map((z) => [
+    datumDe(z.datum),
+    String(z.nr),
+    z.beleg,
+    `${z.beschreibung}${z.storniertDurch ? ' (storniert)' : ''}`,
+    z.kategorie,
+    `${z.mwst} %`,
+    z.mwstBetrag ? euro(z.mwstBetrag) : '',
+    z.richtung === 'eingang' ? euro(z.betrag) : '',
+    z.richtung === 'ausgang' ? euro(z.betrag) : '',
+    euro(z.bestand),
+  ])
+  const zusatz = ['', '', '', '', '', '', '', euro(d.eingaenge), euro(d.ausgaenge), euro(d.endbestand)]
+  const BREITEN = SPALTEN.map((sp, i) => {
+    if (sp.rest) return 0
+    doc.font('fett').fontSize(7.2)
+    let breite = doc.widthOfString(sp.titel)
+    doc.font('normal').fontSize(SCHRIFTGROESSE)
+    for (const werte of [...buchungsZeilen, zusatz]) if (werte[i]) breite = Math.max(breite, doc.widthOfString(werte[i]) * (werte === zusatz ? 1.08 : 1))
+    if (i === 9) breite = Math.max(breite, doc.widthOfString(euro(d.uebertrag)))
+    return Math.min(breite + 2 * PAD + 1, sp.max ? mm(sp.max) : Infinity)
+  })
+  // Reicht der Platz für den Buchungstext nicht, Beleg und Kategorie anteilig kürzen
+  const fest = () => BREITEN.reduce((s, b) => s + b, 0)
+  const ueberschuss = fest() + TEXT_MIN - INHALT_B
+  if (ueberschuss > 0) {
+    const kuerzbar = BREITEN[2] + BREITEN[4]
+    BREITEN[2] -= (ueberschuss * BREITEN[2]) / kuerzbar
+    BREITEN[4] -= (ueberschuss * BREITEN[4]) / kuerzbar
+  }
+  BREITEN[3] = INHALT_B - fest()
+  const XS = BREITEN.map((_, i) => RAND + BREITEN.slice(0, i).reduce((s, b) => s + b, 0))
+
   const teile: Buffer[] = []
   doc.on('data', (t: Buffer) => teile.push(t))
   const fertig = new Promise<Buffer>((ok) => doc.on('end', () => ok(Buffer.concat(teile))))
@@ -127,21 +165,7 @@ export function erzeugeKassenbuchPdf(d: KassenbuchDruck, gedruckt: Date): Promis
 
   tabellenkopf()
   zeile([datumDe(von), '', '', 'Übertrag aus dem Vormonat (Anfangsbestand)', '', '', '', '', '', euro(d.uebertrag)], { kursiv: true, zusammen: [3, 8] })
-  for (const z of d.zeilen) {
-    const storno = Boolean(z.storniertDurch || z.stornoVon)
-    zeile([
-      datumDe(z.datum),
-      String(z.nr),
-      z.beleg,
-      `${z.beschreibung}${z.storniertDurch ? ' (storniert)' : ''}`,
-      z.kategorie,
-      `${z.mwst} %`,
-      z.mwstBetrag ? euro(z.mwstBetrag) : '',
-      z.richtung === 'eingang' ? euro(z.betrag) : '',
-      z.richtung === 'ausgang' ? euro(z.betrag) : '',
-      euro(z.bestand),
-    ], { farbe: storno ? '#555' : undefined })
-  }
+  d.zeilen.forEach((z, i) => zeile(buchungsZeilen[i], { farbe: z.storniertDurch || z.stornoVon ? '#555' : undefined }))
   if (d.zeilen.length === 0) zeile(['', '', '', 'Keine Buchungen in diesem Zeitraum.', '', '', '', '', '', ''], { zusammen: [3, 9] })
 
   // Summen
