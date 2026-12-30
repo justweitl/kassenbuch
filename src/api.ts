@@ -140,6 +140,7 @@ export const api = {
   exportCsvUrl: (id: number, von?: string, bis?: string) =>
     `/api/buecher/${id}/export.csv${von && bis ? `?von=${von}&bis=${bis}` : ''}`,
   exportJsonUrl: (id: number) => `/api/buecher/${id}/export.json`,
+  druckUrl: (id: number, monat: string) => `/api/buecher/${id}/druck.pdf?monat=${monat}`,
   buchAnlegen: (d: Partial<Kassenbuch> & { name: string }) => anfrage<Kassenbuch>('POST', '/buecher', d),
   buch: (id: number) => anfrage<{ buch: Kassenbuch; buchungen: Buchung[] }>('GET', `/buecher/${id}`),
   buchen: (buchId: number, d: BuchungEingabe) => anfrage<Buchung>('POST', `/buecher/${buchId}/buchungen`, d),

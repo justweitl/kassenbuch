@@ -124,12 +124,6 @@ export function Druckansicht({ buch, benutzerName, monat, uebertrag, zeilen, ein
             </tr>
           </tbody>
         </table>
-
-        <div className="druck__pruefung">
-          <div>Kassenbestand gezählt am: ______________</div>
-          <div>Gezählter Betrag: ______________ €</div>
-          <div className="druck__unterschrift">Unterschrift</div>
-        </div>
       </div>
 
       {offen && <p className="druck__hinweis">* Buchung noch nicht festgeschrieben.</p>}

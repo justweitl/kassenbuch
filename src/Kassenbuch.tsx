@@ -242,7 +242,7 @@ function KassenbuchAnsicht({ buchId, buecher, benutzer, onWaehle, onAngelegt, on
             <button type="button" onClick={() => setMonat(verschiebeMonat(monat, 1))} aria-label="Folgemonat">›</button>
           </nav>
           <div className="kopf__aktionen">
-            <button type="button" className="knopf" onClick={() => window.print()}>Drucken</button>
+            <a className="knopf" href={api.druckUrl(buchId, monat)} target="_blank" rel="noopener">Drucken</a>
             <button type="button" className="knopf" disabled={offene.length === 0} onClick={festschreiben}>
               Festschreiben
             </button>

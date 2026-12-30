@@ -126,6 +126,17 @@ describe('Verwaltung', () => {
     expect((await c.get(`/api/buecher/${buch.id}`)).status).toBe(404)
   })
 
+  it('liefert den Monatsausdruck als PDF', async () => {
+    const { c, buch } = await eingerichtet()
+    await c.post(`/api/buecher/${buch.id}/buchungen`, buchung())
+    const pdf = await c.text(`/api/buecher/${buch.id}/druck.pdf?monat=2026-01`)
+    expect(pdf.status).toBe(200)
+    expect(pdf.headers.get('content-type')).toBe('application/pdf')
+    expect(pdf.headers.get('content-disposition')).toContain('Kassenbuch_Hauptkasse_2026-01.pdf')
+    expect(pdf.text.startsWith('%PDF-')).toBe(true)
+    expect((await c.text(`/api/buecher/${buch.id}/druck.pdf?monat=2026-13`)).status).toBe(400)
+  })
+
   it('exportiert CSV im deutschen Format und eine vollständige Sicherung', async () => {
     const { c, buch } = await eingerichtet()
     const pfad = `/api/buecher/${buch.id}/buchungen`
